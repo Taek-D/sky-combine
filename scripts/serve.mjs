@@ -6,6 +6,8 @@ import path from 'node:path';
 
 const ROOT = path.resolve('out');
 const PORT = Number(process.argv[2] || process.env.PORT || 3000);
+// set BASE_PATH=/sky-combine to preview a GitHub Pages build locally
+const BASE = process.env.BASE_PATH || '';
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
   '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain',
@@ -14,6 +16,11 @@ const TYPES = {
 createServer(async (req, res) => {
   try {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (BASE) {
+      if (p === BASE) p = BASE + '/';
+      if (!p.startsWith(BASE + '/')) throw new Error('outside base path');
+      p = p.slice(BASE.length);
+    }
     let file = path.join(ROOT, p);
     if (!file.startsWith(ROOT)) throw new Error('bad path');
     const s = await stat(file).catch(() => null);

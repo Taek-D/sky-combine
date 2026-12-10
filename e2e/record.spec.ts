@@ -50,10 +50,10 @@ test('record demo footage', async ({ browser }) => {
   // 1) fill the board with earlier players (fast, not used in the video)
   const setup = await ctx.newPage();
   await setup.addInitScript(installBot);
-  await setup.goto('/?speed=8');
+  await setup.goto('/?speed=4');
   await setup.waitForFunction(() => !!(window as any).__bot);
   for (const [tag, skill] of [['ACE', 0.9], ['KAI', 0.75], ['JIN', 0.55], ['MAX', 0.65], ['ZOE', 0.45], ['LEO', 0.8]] as [string, number][])
-    await playOneRun(setup, { tag, skill });
+    await playOneRun(setup, { tag, skill, human: true });
   await setup.close();
 
   // 2) board (second monitor) and kiosk, both recorded from creation
@@ -72,7 +72,7 @@ test('record demo footage', async ({ browser }) => {
   await kiosk.mouse.move(700, 700);
   await kiosk.waitForTimeout(2500);
   marks.start = at();
-  await kiosk.evaluate(() => (window as any).__bot.play({ skill: 0.85, skipTag: true }));
+  await kiosk.evaluate(() => (window as any).__bot.play({ skill: 0.85, skipTag: true, human: true }));
 
   // log phase changes
   let last = '';
@@ -128,7 +128,7 @@ test('record demo footage', async ({ browser }) => {
   await kiosk.waitForFunction(() => !!(window as any).__bot);
   await kiosk.waitForTimeout(2500);
   marks.offlinePlay = at();
-  await kiosk.evaluate(() => (window as any).__bot.play({ skill: 0.85, skipTag: true }));
+  await kiosk.evaluate(() => (window as any).__bot.play({ skill: 0.85, skipTag: true, human: true }));
   await kiosk.waitForTimeout(9000);
   await ctx.setOffline(false);
 

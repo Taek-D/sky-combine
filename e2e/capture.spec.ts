@@ -14,7 +14,7 @@ test('capture screens', async ({ page, context }) => {
   await page.goto('/?speed=8');
   await page.waitForFunction(() => !!(window as any).__bot);
   const players: [string, number][] = [['ACE', 0.95], ['KAI', 0.8], ['JIN', 0.6], ['MAX', 0.7], ['ZOE', 0.45], ['LEO', 0.85]];
-  for (const [tag, skill] of players) await playOneRun(page, { tag, skill });
+  for (const [tag, skill] of players) await playOneRun(page, { tag, skill, human: true });
 
   const board = await context.newPage();
   await board.setViewportSize({ width: 1600, height: 900 });
@@ -23,7 +23,7 @@ test('capture screens', async ({ page, context }) => {
   await page.waitForFunction(() => !!(window as any).__bot);
   await page.screenshot({ path: `${OUT}/01-attract.png` });
 
-  await page.evaluate(() => (window as any).__bot.play({ skill: 0.9, skipTag: true }));
+  await page.evaluate(() => (window as any).__bot.play({ skill: 0.85, skipTag: true, human: true }));
   const shotAt = async (phase: string, drill: string, name: string, delay: number) => {
     await page.waitForFunction(([p, d]) => { const v = (window as any).__sky.view(); return v && v.phase === p && v.drillId === d; }, [phase, drill], { timeout: 120_000 });
     await page.waitForTimeout(delay);

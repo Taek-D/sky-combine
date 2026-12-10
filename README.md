@@ -6,6 +6,8 @@ Built for the Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Category 3 (E
 
 > Fan-made project. Not affiliated with or endorsed by Cloud9 or JetBrains.
 
+**Live demo:** https://taek-d.github.io/sky-combine/ (kiosk) · [https://taek-d.github.io/sky-combine/board/](https://taek-d.github.io/sky-combine/board/) (leaderboard) · [https://taek-d.github.io/sky-combine/operator/](https://taek-d.github.io/sky-combine/operator/) (operator, default PIN `0000`). Open the board in a second window to see it update. Scores stay in your browser.
+
 ## What a fan does
 
 1. Clicks anywhere on the attract screen.
@@ -50,6 +52,19 @@ Booth setup on one PC with two monitors:
 
 Development server: `npm run dev`.
 
+### GitHub Pages
+
+The live demo is deployed by `.github/workflows/pages.yml` on every push to `main`. The workflow runs the unit tests, builds with `BASE_PATH=/<repo-name>` so every link, the manifest and the service worker work under the project sub path, and publishes `out/`. One-time setup: repository Settings > Pages > Source: GitHub Actions.
+
+To preview that build locally:
+
+```bash
+BASE_PATH=/sky-combine npm run build
+BASE_PATH=/sky-combine node scripts/serve.mjs 4180   # http://localhost:4180/sky-combine/
+```
+
+`e2e/pages.spec.ts` checks it (play, board update, service worker scope, offline play): `PAGES_URL=http://localhost:4180/sky-combine npx playwright test e2e/pages.spec.ts`.
+
 ## Tests
 
 ```bash
@@ -58,7 +73,7 @@ npm run e2e          # browser tests (Playwright): full loop, reset, offline, op
 npm run soak         # long run: SOAK_RUNS=300 SOAK_SPEED=20 npm run soak
 ```
 
-The browser tests use a small in-page bot (`e2e/bot.ts`) that reads the game state and sends real pointer events to the canvas. `?speed=N` speeds up the game clock and the kiosk timers so hundreds of runs fit into an hour. Normal players never see this parameter.
+The browser tests use a small in-page bot (`e2e/bot.ts`) that reads the game state and sends real pointer events to the canvas. Tests use its fast mode, which jumps the pointer straight to targets. The demo video and screenshots use its human mode: the cursor travels with Fitts'-law timing, aim has scatter, Track has hand lag and drift, and Call has the odd wrong decision. That puts the scripted player around a strong human (in the video: 204 ms reaction, 87% flick accuracy, 58% on target, 22 of 24 calls, 2983 points) instead of a perfect 4000. `?speed=N` speeds up the game clock and the kiosk timers so hundreds of runs fit into an hour. Normal players never see this parameter.
 
 ### Soak test result
 
@@ -102,7 +117,7 @@ This section separates work by tool, so judges can see exactly what was done whe
 
 ### Phase 0: prototype before the JetBrains setup (2026-12-10)
 
-- The first prototype (engine, four drills, kiosk loop, board, operator page, unit tests, Playwright tests, soak test) was written on 2026-12-10 by an AI coding agent (Anthropic Claude, running in the Aside desktop agent) under the entrant's direction, **without a JetBrains IDE**. Commits `8a5aed9` and `d94a763`.
+- The first prototype (engine, four drills, kiosk loop, board, operator page, unit tests, Playwright tests, soak test) was written on 2026-12-10 by an AI coding agent (Anthropic Claude, running in the Aside desktop agent) under the entrant's direction, **without a JetBrains IDE**. Commits `951d3c8` and `f05c7e4`.
 - WebStorm 2026.3.1 was installed the same day. It had not been activated yet, so it was not used for these commits.
 
 ### Phase 1: JetBrains tools (from the first WebStorm session onward)

@@ -21,7 +21,8 @@ const files = (await walk(OUT)).filter((f) => !f.endsWith('sw.js') && !f.endsWit
 const hash = createHash('sha256');
 const urls = [];
 for (const f of files) {
-  const rel = '/' + path.relative(OUT, f).split(path.sep).join('/');
+  // relative to sw.js, so the same worker works at / and under a GitHub Pages /<repo>/ path
+  const rel = './' + path.relative(OUT, f).split(path.sep).join('/');
   hash.update(rel + (await stat(f)).size);
   urls.push(rel.endsWith('/index.html') ? rel.slice(0, -'index.html'.length) : rel);
 }

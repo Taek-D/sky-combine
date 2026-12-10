@@ -36,7 +36,7 @@ self.addEventListener('fetch', (event) => {
             }
             return res;
           })
-          .catch(() => caches.match(req.mode === 'navigate' ? '/' : req, { ignoreSearch: true })),
+          .catch(() => caches.match(req.mode === 'navigate' ? self.registration.scope : req, { ignoreSearch: true })),
     ),
   );
 });

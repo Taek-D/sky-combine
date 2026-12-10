@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { listen } from '@/lib/channel';
 import { STYLES } from '@/lib/engine/scoring';
 import { clearDay, countRuns, exportCsv, getSetting, localDay, runsForDay, setHidden, setSetting, type RunRecord } from '@/lib/store/db';
+import { BASE } from '@/lib/base';
 
 const DEFAULT_PIN = '0000';
 
@@ -146,7 +147,7 @@ export default function Operator() {
       </section>
 
       <section className="op-actions">
-        <button onClick={() => window.open('/board/', 'sky-board', 'popup,width=1280,height=720')}>Open leaderboard window</button>
+        <button onClick={() => window.open(`${BASE}/board/`, 'sky-board', 'popup,width=1280,height=720')}>Open leaderboard window</button>
         <button onClick={download}>Export all runs (CSV)</button>
         {!confirmClear ? (
           <button className="danger" onClick={() => setConfirmClear(true)}>
