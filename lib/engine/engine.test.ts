@@ -62,7 +62,7 @@ describe('Flick drill', () => {
     expect(second.id).not.toBe(first.id);
     d.pointerDown({ x: second.x + second.r + 50, y: second.y }, 400);
     expect(d.misses).toBe(1);
-    expect(d.finish().score).toBe(40 - 15);
+    expect(d.finish().score).toBe(30 - 15);
   });
   it('shrinks targets as the player hits more', () => {
     const d = new FlickDrill(rng());

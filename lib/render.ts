@@ -247,6 +247,12 @@ export function drawSession(ctx: CanvasRenderingContext2D, vp: Viewport, v: Sess
     return;
   }
   if (v.phase === 'drill' && v.drill) {
+    // arena frame + faint drill name so a passer-by can tell what is going on
+    roundRect(ctx, ARENA.left - 20, ARENA.top - 20, ARENA.right - ARENA.left + 40, ARENA.bottom - ARENA.top + 40, 28);
+    ctx.strokeStyle = 'rgba(120,170,255,0.12)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    if (v.drillId !== 'reflex') centerText(ctx, DRILL_TEXT[v.drillId].name, VH / 2, 260, 'rgba(120,170,255,0.045)', fam);
     if (v.drillId === 'reflex') drawReflex(ctx, v, fam);
     else for (const t of v.drill.targets) drawTarget(ctx, t, now);
     drawFlashes(ctx, v, now);

@@ -156,7 +156,7 @@ export class ReflexDrill extends BaseDrill {
 /* 2. FLICK: one target at a time, click it fast                        */
 /* ------------------------------------------------------------------ */
 
-export const FLICK = { startR: 38, minR: 22, shrinkPerHit: 0.6, minGap: 260, pointsPerHit: 40, missPenalty: 15 };
+export const FLICK = { startR: 38, minR: 22, shrinkPerHit: 0.6, minGap: 260, pointsPerHit: 30, missPenalty: 15 };
 
 export class FlickDrill extends BaseDrill {
   readonly id = 'flick' as const;
@@ -368,7 +368,9 @@ export class CallDrill extends BaseDrill {
     // targets still on screen at the buzzer are not counted
     const decided = this.hits + this.misses + this.falseAlarms + this.correctRejects;
     const good = this.hits + this.correctRejects - CALL.falseAlarmWeight * this.falseAlarms;
-    const score = decided ? Math.round(clamp((good / decided) * 1000, 0, 1000)) : 0;
+    // 50% right is what random clicking gets, so it maps to 0; 100% maps to 1000
+    const acc = decided ? good / decided : 0;
+    const score = Math.round(clamp(((acc - 0.5) / 0.5) * 1000, 0, 1000));
     const avgRt = this.rts.length ? this.rts.reduce((a, b) => a + b, 0) / this.rts.length : 0;
     return {
       id: this.id,
