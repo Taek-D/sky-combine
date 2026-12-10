@@ -77,30 +77,39 @@ test(`soak: ${RUNS} players back to back`, async ({ page, context, browserName }
       const s = await measure(i, t0);
       samples.push(s);
       console.log(`run ${i}: heap ${s.heapMB} MB, nodes ${s.nodes}, listeners ${s.listeners}, frame p95 ${s.frameP95} ms`);
+      await writeReport(samples, i, 'in progress'); // keep partial results if the run is interrupted
     }
   }
 
   // the board saw every run
   await expect(board.getByTestId('count-today')).toHaveText(String(RUNS), { timeout: 20_000 });
   const finalScreen = await page.evaluate(() => (window as any).__sky.screen());
+  const r = await writeReport(samples, RUNS, finalScreen);
+  expect(finalScreen).toBe('attract');
+  expect(r.heapGrowthMB).toBeLessThan(8);
+  expect(r.listenerGrowth).toBeLessThan(50);
+  expect(r.nodeGrowth).toBeLessThan(500);
+});
 
-  // compare steady state (after warm-up) with the end
+async function writeReport(samples: Sample[], done: number, finalScreen: string) {
   const warm = samples[Math.min(2, samples.length - 1)];
   const last = samples[samples.length - 1];
-  const heapGrowth = +(last.heapMB - warm.heapMB).toFixed(2);
+  const heapGrowthMB = +(last.heapMB - warm.heapMB).toFixed(2);
   const nodeGrowth = last.nodes - warm.nodes;
   const listenerGrowth = last.listeners - warm.listeners;
-  const worstP95 = Math.max(...samples.map((s) => s.frameP95));
-
+  const worstFrameP95ms = Math.max(...samples.map((s) => s.frameP95));
+  const complete = done === RUNS && finalScreen !== 'in progress';
   const report = {
     date: new Date().toISOString(),
-    runs: RUNS,
+    planned: RUNS,
+    runs: done,
+    complete,
     speed: SPEED,
     note: `Each run is the full 4-drill session played at ${SPEED}x speed by an in-page bot that sends real pointer events to the canvas. A leaderboard window stays open the whole time.`,
-    heapGrowthMB: heapGrowth,
+    heapGrowthMB,
     nodeGrowth,
     listenerGrowth,
-    worstFrameP95ms: worstP95,
+    worstFrameP95ms,
     finalScreen,
     samples,
   };
@@ -112,11 +121,7 @@ test(`soak: ${RUNS} players back to back`, async ({ page, context, browserName }
     .join('\n');
   await writeFile(
     path.join(dir, 'soak-report.md'),
-    `# Soak test report\n\n${report.note}\n\n- Date: ${report.date}\n- Runs: ${RUNS} (speed ${SPEED}x)\n- Kiosk JS heap growth after warm-up: ${heapGrowth} MB\n- DOM node growth: ${nodeGrowth}\n- Event listener growth: ${listenerGrowth}\n- Worst frame-time p95: ${worstP95} ms\n- Kiosk back on attract screen at the end: ${finalScreen === 'attract' ? 'yes' : 'no'}\n\n| run | kiosk heap MB | board heap MB | DOM nodes | JS listeners | frame p95 ms | frame max ms | elapsed s |\n|---|---|---|---|---|---|---|---|\n${rows}\n`,
+    `# Soak test report\n\n${report.note}\n\n- Date: ${report.date}\n- Runs completed: ${done} of ${RUNS} planned${complete ? '' : ' (in progress or interrupted)'} at ${SPEED}x speed\n- Kiosk JS heap growth after warm-up: ${heapGrowthMB} MB\n- DOM node growth: ${nodeGrowth}\n- Event listener growth: ${listenerGrowth}\n- Worst frame-time p95: ${worstFrameP95ms} ms\n- Kiosk back on attract screen at the end: ${complete ? (finalScreen === 'attract' ? 'yes' : 'no') : 'n/a'}\n\n| run | kiosk heap MB | board heap MB | DOM nodes | JS listeners | frame p95 ms | frame max ms | elapsed s |\n|---|---|---|---|---|---|---|---|\n${rows}\n`,
   );
-
-  expect(finalScreen).toBe('attract');
-  expect(heapGrowth).toBeLessThan(8);
-  expect(listenerGrowth).toBeLessThan(50);
-  expect(nodeGrowth).toBeLessThan(500);
-});
+  return report;
+}

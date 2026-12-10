@@ -55,19 +55,19 @@ Development server: `npm run dev`.
 ```bash
 npm test             # unit tests (Vitest): drills, scoring, session timing, tags
 npm run e2e          # browser tests (Playwright): full loop, reset, offline, operator
-npm run soak         # long run: SOAK_RUNS=500 SOAK_SPEED=10 npm run soak
+npm run soak         # long run: SOAK_RUNS=300 SOAK_SPEED=20 npm run soak
 ```
 
 The browser tests use a small in-page bot (`e2e/bot.ts`) that reads the game state and sends real pointer events to the canvas. `?speed=N` speeds up the game clock and the kiosk timers so hundreds of runs fit into an hour. Normal players never see this parameter.
 
 ### Soak test result
 
-See [`reports/soak-report.md`](reports/soak-report.md) for the latest numbers (runs, JS heap, DOM nodes, event listeners, frame time) with a kiosk window and a leaderboard window open the whole time.
+Last run (2026-12-10): 300 runs at 20x speed, JS heap growth 0.02 MB after warm-up, no DOM node or listener growth, frame p95 16.7 to 16.8 ms after the first page load. See [`reports/soak-report.md`](reports/soak-report.md) for the full table (runs, JS heap, DOM nodes, event listeners, frame time) with a kiosk window and a leaderboard window open the whole time.
 
 ## How it is built
 
 - Next.js (App Router, static export) and TypeScript.
-- The game engine (`lib/engine/`) is plain TypeScript with no browser code. Time is passed in, so the same code runs in the browser, in unit tests and at 10x speed in the soak test. Drills use a seeded random generator so tests are repeatable.
+- The game engine (`lib/engine/`) is plain TypeScript with no browser code. Time is passed in, so the same code runs in the browser, in unit tests and at 20x speed in the soak test. Drills use a seeded random generator so tests are repeatable.
 - Drawing is Canvas 2D in a fixed 1600x900 virtual space, scaled to any screen. Result, tag and board screens are React.
 - Storage: Dexie on IndexedDB. Cross-window updates: `BroadcastChannel`.
 - Sounds are synthesized with WebAudio. Graphics are drawn in code. The font is Space Grotesk (SIL Open Font License), self-hosted at build time. No third-party game assets.
