@@ -1,0 +1,115 @@
+import { expect, test } from '@playwright/test';
+import { SPEED, openKiosk, playOneRun, screen } from './helpers';
+import { installBot } from './bot';
+
+test.describe('booth loop', () => {
+  test('start -> four drills -> player card -> tag -> back to attract, board updates live', async ({ page, context }) => {
+    const board = await context.newPage();
+    await board.goto('/board/');
+    await expect(board.getByTestId('count-today')).toHaveText('0');
+
+    await openKiosk(page, SPEED, 11);
+    // real mouse click on the attract screen
+    await page.mouse.click(800, 600);
+    await expect.poll(() => screen(page)).toBe('playing');
+    await expect(board.getByTestId('live-status')).toContainText('PLAYER ON THE CLOCK');
+
+    await page.evaluate(() => (window as any).__bot.play({ skill: 0.8, startClick: false, skipTag: true }));
+    await expect(page.getByTestId('result')).toBeVisible({ timeout: 60_000 });
+    const total = Number(await page.getByTestId('total').textContent());
+    expect(total).toBeGreaterThan(0);
+    expect(total).toBeLessThanOrEqual(4000);
+    await expect(page.getByTestId('style')).not.toBeEmpty();
+    await expect(page.getByTestId('standing')).toContainText('#1 of 1 today');
+
+    // tag entry with the real mouse
+    for (const ch of ['S', 'K', 'Y']) await page.locator(`[data-letter="${ch}"]`).click();
+    await expect(page.getByTestId('tag-slots')).toHaveText('SKY');
+    await page.getByTestId('save-tag').click();
+    await expect(page.getByTestId('saved')).toContainText('SKY');
+
+    await expect.poll(() => screen(page), { timeout: 10_000 }).toBe('attract');
+    await expect(page.locator('.mini-board')).toContainText('SKY');
+    await expect(board.getByTestId('board-list')).toContainText('SKY');
+    await expect(board.getByTestId('count-today')).toHaveText('1');
+  });
+
+  test('second player ranks against the first one', async ({ page }) => {
+    await openKiosk(page, SPEED, 5);
+    await playOneRun(page, { skill: 0.9, tag: 'AAA' });
+    await playOneRun(page, { skill: 0.2, tag: 'BBB' });
+    const rows = page.locator('.mini-board li');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText('AAA');
+  });
+
+  test('a walked-away run resets to attract and saves nothing', async ({ page }) => {
+    await openKiosk(page, SPEED);
+    await page.getByTestId('start').click();
+    await expect.poll(() => screen(page)).toBe('playing');
+    // no input at all: idle limit is 20 s real, divided by speed
+    await expect.poll(() => screen(page), { timeout: 20_000 }).toBe('attract');
+    await expect(page.locator('.mini-board')).toContainText('No scores yet');
+  });
+
+  test('a player who leaves the result screen is saved as ???', async ({ page }) => {
+    await openKiosk(page, SPEED);
+    await page.evaluate(() => (window as any).__bot.play({ skill: 0.6, skipTag: true }));
+    await expect(page.getByTestId('result')).toBeVisible({ timeout: 60_000 });
+    await expect.poll(() => screen(page), { timeout: 20_000 }).toBe('attract');
+    await expect(page.locator('.mini-board')).toContainText('???');
+  });
+
+  test('state is clean between players (no leftover targets or input)', async ({ page }) => {
+    await openKiosk(page, SPEED);
+    await playOneRun(page, { skill: 0.7, tag: 'ONE' });
+    expect(await page.evaluate(() => (window as any).__sky.view())).toBeNull();
+    await page.waitForTimeout(200); // stray-click guard after a reset
+    await page.getByTestId('start').click();
+    const v = await page.evaluate(() => (window as any).__sky.view());
+    expect(v.phase).toBe('countdown');
+    expect(v.drillIndex).toBe(0);
+    expect(v.drill).toBeNull();
+  });
+});
+
+test('works with no network after the first load (service worker + IndexedDB)', async ({ page, context }) => {
+  await page.addInitScript(installBot);
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  // warm the board route into the cache too
+  const board = await context.newPage();
+  await board.goto('/board/');
+
+  await context.setOffline(true);
+  await page.goto(`/?speed=${SPEED}`);
+  await board.reload();
+  await expect(board.getByTestId('board')).toBeVisible();
+  await page.waitForFunction(() => !!(window as any).__bot);
+  await page.evaluate(() => (window as any).__bot.play({ skill: 0.7, tag: 'OFF' }));
+  await expect.poll(() => page.evaluate(() => (window as any).__sky.runs()), { timeout: 60_000 }).toBe(1);
+  await expect(board.getByTestId('board-list')).toContainText('OFF', { timeout: 20_000 });
+  await context.setOffline(false);
+});
+
+test('operator can unlock, hide a run and clear the day', async ({ page, context }) => {
+  await openKiosk(page, SPEED);
+  await playOneRun(page, { skill: 0.7, tag: 'HID' });
+  const op = await context.newPage();
+  await op.goto('/operator/');
+  await op.getByTestId('pin').fill('1234');
+  await op.getByRole('button', { name: 'Unlock' }).click();
+  await expect(op.getByText('Wrong PIN')).toBeVisible();
+  await op.getByTestId('pin').fill('0000');
+  await op.getByRole('button', { name: 'Unlock' }).click();
+  await expect(op.getByTestId('operator')).toContainText('HID');
+  await op.getByRole('button', { name: 'Hide' }).click();
+  await expect(page.locator('.mini-board')).toContainText('No scores yet');
+  await op.getByRole('button', { name: /Clear today/ }).click();
+  await op.getByRole('button', { name: /Tap again/ }).click();
+  await expect(op.getByText("Today's runs deleted")).toBeVisible();
+});

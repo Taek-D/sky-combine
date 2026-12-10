@@ -1,0 +1,372 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Radar from './Radar';
+import { Session } from '@/lib/engine/session';
+import { STYLES } from '@/lib/engine/scoring';
+import type { SessionView } from '@/lib/engine/types';
+import { drawSession, fitViewport, toClient, toVirtual, DRILL_TEXT, type Viewport } from '@/lib/render';
+import { saveRun, setTag, standing, topForDay, getSetting, type RunRecord } from '@/lib/store/db';
+import { listen, notify } from '@/lib/channel';
+import { sfx, unlockAudio, setSoundEnabled } from '@/lib/sound';
+import { cleanTag, TAG_ALPHABET, TAG_LEN } from '@/lib/tag';
+
+type Screen = 'attract' | 'playing' | 'result' | 'saved';
+
+/** Real-time idle limits (ms). Divided by ?speed= in automated tests. */
+const IDLE_ABORT_PLAY = 20000; // nobody touched the mouse during a run
+const IDLE_RESULT = 25000; // result screen left alone
+const SAVED_MS = 5000;
+const ATTRACT_GUARD = 700; // ignore stray clicks right after reset
+
+function readParams() {
+  if (typeof window === 'undefined') return { speed: 1, seed: undefined as number | undefined };
+  const q = new URLSearchParams(window.location.search);
+  const speed = Math.min(20, Math.max(0.25, Number(q.get('speed')) || 1));
+  const seed = q.get('seed') ? Number(q.get('seed')) : undefined;
+  return { speed, seed };
+}
+
+export default function Kiosk({ fontFamily }: { fontFamily: string }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sessionRef = useRef<Session | null>(null);
+  const vpRef = useRef<Viewport>({ scale: 1, ox: 0, oy: 0, dpr: 1 });
+  const rafRef = useRef<number>(0);
+  const paramsRef = useRef(readParams());
+  const screenRef = useRef<Screen>('attract');
+  const screenSinceRef = useRef(-Infinity); // no guard on first load
+  const lastRealInputRef = useRef(0);
+  const prevRef = useRef({ phase: '', drill: -1, count: -1, reflex: '' });
+  const runCounterRef = useRef(0);
+
+  const [screen, setScreenState] = useState<Screen>('attract');
+  const [run, setRun] = useState<RunRecord | null>(null);
+  const [stand, setStand] = useState<{ rank: number; pct: number; count: number } | null>(null);
+  const [top, setTop] = useState<RunRecord[]>([]);
+  const [tag, setTagInput] = useState('');
+  const [eventName, setEventName] = useState('Cloud9 Booth');
+
+  const setScreen = useCallback((s: Screen) => {
+    screenRef.current = s;
+    screenSinceRef.current = performance.now();
+    lastRealInputRef.current = performance.now();
+    setScreenState(s);
+    notify({ type: 'player-status', status: s === 'playing' ? 'playing' : s === 'attract' ? 'attract' : 'result' });
+  }, []);
+
+  const vnow = () => performance.now() * paramsRef.current.speed;
+
+  const refreshTop = useCallback(async () => {
+    setTop(await topForDay(5));
+    setEventName(await getSetting('eventName', 'Cloud9 Booth'));
+    setSoundEnabled(await getSetting('sound', true));
+  }, []);
+
+  useEffect(() => {
+    void refreshTop();
+    return listen((m) => {
+      if (m.type !== 'player-status') void refreshTop();
+    });
+  }, [refreshTop]);
+
+  // canvas sizing
+  useEffect(() => {
+    const resize = () => {
+      const c = canvasRef.current;
+      if (!c) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      c.width = Math.round(w * dpr);
+      c.height = Math.round(h * dpr);
+      c.style.width = `${w}px`;
+      c.style.height = `${h}px`;
+      vpRef.current = fitViewport(w, h, dpr);
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
+
+  const backToAttract = useCallback(() => {
+    cancelAnimationFrame(rafRef.current);
+    sessionRef.current = null;
+    setRun(null);
+    setStand(null);
+    setTagInput('');
+    setScreen('attract');
+    void refreshTop();
+  }, [refreshTop, setScreen]);
+
+  const finishRun = useCallback(
+    async (s: Session) => {
+      if (!s.result) return;
+      sfx.finish();
+      const rec = await saveRun(s.result);
+      runCounterRef.current++;
+      setRun(rec);
+      setStand(await standing(rec));
+      setScreen('result');
+    },
+    [setScreen],
+  );
+
+  const playSounds = (v: SessionView) => {
+    const p = prevRef.current;
+    if (v.phase === 'countdown') {
+      const n = Math.ceil(v.phaseLeftMs / 1000);
+      if (n !== p.count) sfx.tick();
+      p.count = n;
+    }
+    if (v.phase === 'intro' && (p.phase !== 'intro' || p.drill !== v.drillIndex)) sfx.drill();
+    const rs = v.drill?.reflex?.state ?? '';
+    if (rs === 'go' && p.reflex !== 'go') sfx.go();
+    p.reflex = rs;
+    p.phase = v.phase;
+    p.drill = v.drillIndex;
+  };
+
+  const loop = useCallback(() => {
+    const s = sessionRef.current;
+    const c = canvasRef.current;
+    if (!s || !c) return;
+    const now = vnow();
+    s.update(now);
+    if (s.phase === 'done') {
+      void finishRun(s);
+      return;
+    }
+    if (performance.now() - lastRealInputRef.current > IDLE_ABORT_PLAY / paramsRef.current.speed) {
+      backToAttract();
+      return;
+    }
+    const v = s.view(now);
+    playSounds(v);
+    const ctx = c.getContext('2d');
+    if (ctx) drawSession(ctx, vpRef.current, v, now, fontFamily);
+    rafRef.current = requestAnimationFrame(loop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finishRun, backToAttract, fontFamily]);
+
+  const startRun = useCallback(() => {
+    if (performance.now() - screenSinceRef.current < ATTRACT_GUARD / paramsRef.current.speed) return;
+    unlockAudio();
+    const s = new Session({ seed: paramsRef.current.seed ?? undefined });
+    s.start(vnow());
+    sessionRef.current = s;
+    prevRef.current = { phase: '', drill: -1, count: -1, reflex: '' };
+    setScreen('playing');
+    cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(loop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loop, setScreen]);
+
+  useEffect(() => () => cancelAnimationFrame(rafRef.current), []);
+
+  // idle timers for result / saved screens
+  useEffect(() => {
+    if (screen !== 'result' && screen !== 'saved') return;
+    const id = window.setInterval(() => {
+      const sp = paramsRef.current.speed;
+      const idle = performance.now() - lastRealInputRef.current;
+      if (screenRef.current === 'saved' && performance.now() - screenSinceRef.current > SAVED_MS / sp) backToAttract();
+      else if (screenRef.current === 'result' && idle > IDLE_RESULT / sp) backToAttract();
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [screen, backToAttract]);
+
+  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    lastRealInputRef.current = performance.now();
+    const s = sessionRef.current;
+    if (!s) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const p = toVirtual(vpRef.current, e.clientX - rect.left, e.clientY - rect.top);
+    const before = s.currentDrill?.view(vnow());
+    const nFlash = before?.flashes.length ?? 0;
+    const reflexBefore = before?.reflex?.state;
+    s.pointerDown(p, vnow());
+    const after = s.currentDrill?.view(vnow());
+    if (after?.reflex) {
+      if (reflexBefore === 'go' && after.reflex.state === 'show') sfx.hit();
+      else if (reflexBefore === 'wait' && after.reflex.state === 'early') sfx.bad();
+    } else if (after && after.flashes.length > nFlash) {
+      const k = after.flashes[after.flashes.length - 1].kind;
+      if (k === 'hit') sfx.hit();
+      else if (k === 'false') sfx.bad();
+      else sfx.miss();
+    }
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    lastRealInputRef.current = performance.now();
+    const s = sessionRef.current;
+    if (!s) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    s.pointerMove(toVirtual(vpRef.current, e.clientX - rect.left, e.clientY - rect.top), vnow());
+  };
+
+  const touch = () => {
+    lastRealInputRef.current = performance.now();
+  };
+
+  const addLetter = (ch: string) => {
+    touch();
+    setTagInput((t) => (t.length < TAG_LEN ? t + ch : t));
+  };
+
+  const saveTag = async () => {
+    touch();
+    if (!run?.id) return;
+    const clean = cleanTag(tag);
+    await setTag(run.id, clean);
+    setRun({ ...run, tag: clean });
+    setScreen('saved');
+  };
+
+  // test / automation hook (read-only view of the game state)
+  useEffect(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.__sky = {
+      screen: () => screenRef.current,
+      speed: () => paramsRef.current.speed,
+      runs: () => runCounterRef.current,
+      view: () => {
+        const s = sessionRef.current;
+        return s ? s.view(vnow()) : null;
+      },
+      toClient: (x: number, y: number) => {
+        const rect = canvasRef.current?.getBoundingClientRect();
+        const p = toClient(vpRef.current, x, y);
+        return { x: p.x + (rect?.left ?? 0), y: p.y + (rect?.top ?? 0) };
+      },
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const style = run ? STYLES[run.style] : null;
+
+  return (
+    <div className="kiosk" data-screen={screen}>
+      <canvas
+        ref={canvasRef}
+        className="play-canvas"
+        data-testid="play-canvas"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        style={{ visibility: screen === 'playing' ? 'visible' : 'hidden' }}
+      />
+
+      {screen === 'attract' && (
+        <button className="attract" data-testid="start" onClick={startRun}>
+          <div className="attract-inner">
+            <p className="eyebrow">{eventName}</p>
+            <h1 className="title">
+              SKY <span>COMBINE</span>
+            </h1>
+            <p className="subtitle">The 90-second esports combine. Four drills. One player card.</p>
+            <div className="drill-strip">
+              {(['reflex', 'flick', 'track', 'call'] as const).map((d, i) => (
+                <div key={d} className="drill-chip">
+                  <b>{i + 1}</b> {DRILL_TEXT[d].name}
+                  <small>{DRILL_TEXT[d].skill}</small>
+                </div>
+              ))}
+            </div>
+            <p className="cta">CLICK ANYWHERE TO START</p>
+            <div className="mini-board">
+              <h2>TODAY&apos;S TOP 5</h2>
+              {top.length === 0 && <p className="muted">No scores yet. Be the first.</p>}
+              <ol>
+                {top.map((r, i) => (
+                  <li key={r.id}>
+                    <span className="rank">{i + 1}</span>
+                    <span className="tag">{r.tag}</span>
+                    <span className="style">{STYLES[r.style].name}</span>
+                    <span className="score">{r.total}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+          <p className="disclaimer">Fan-made project. Not affiliated with or endorsed by Cloud9 or JetBrains.</p>
+        </button>
+      )}
+
+      {(screen === 'result' || screen === 'saved') && run && style && (
+        <div className="result" data-testid="result" onPointerDown={touch}>
+          <section className="card">
+            <p className="eyebrow">YOUR PLAYER CARD</p>
+            <div className="card-top">
+              <div>
+                <div className="total" data-testid="total">
+                  {run.total}
+                </div>
+                <div className="tier">{run.tier.toUpperCase()}</div>
+              </div>
+              <Radar scores={run.scores} size={300} />
+            </div>
+            <div className="style-box">
+              <span className="style-name" data-testid="style">
+                {style.name}
+              </span>
+              <span className="style-line">{style.line}</span>
+            </div>
+            <ul className="drill-rows">
+              {(['reflex', 'flick', 'track', 'call'] as const).map((d) => (
+                <li key={d}>
+                  <span>{DRILL_TEXT[d].name}</span>
+                  <span className="muted">{run.headlines[d]}</span>
+                  <b>{run.scores[d]}</b>
+                </li>
+              ))}
+            </ul>
+            {stand && (
+              <p className="standing" data-testid="standing">
+                #{stand.rank} of {stand.count} today
+                {stand.count > 1 ? ` · better than ${stand.pct}% of today's players` : ' · first score of the day'}
+              </p>
+            )}
+          </section>
+
+          {screen === 'result' ? (
+            <section className="tagpad">
+              <p className="eyebrow">ENTER YOUR TAG</p>
+              <div className="slots" data-testid="tag-slots">
+                {Array.from({ length: TAG_LEN }).map((_, i) => (
+                  <span key={i} className={i === tag.length ? 'slot active' : 'slot'}>
+                    {tag[i] ?? ''}
+                  </span>
+                ))}
+              </div>
+              <div className="letters">
+                {TAG_ALPHABET.map((ch) => (
+                  <button key={ch} onClick={() => addLetter(ch)} data-letter={ch}>
+                    {ch}
+                  </button>
+                ))}
+              </div>
+              <div className="tag-actions">
+                <button className="ghost" onClick={() => (touch(), setTagInput((t) => t.slice(0, -1)))}>
+                  DELETE
+                </button>
+                <button className="primary" data-testid="save-tag" onClick={saveTag} disabled={tag.length === 0}>
+                  SAVE
+                </button>
+              </div>
+              <button className="link" data-testid="skip" onClick={backToAttract}>
+                Skip (saves as ???)
+              </button>
+            </section>
+          ) : (
+            <section className="tagpad saved" data-testid="saved">
+              <p className="eyebrow">SAVED</p>
+              <div className="saved-tag">{run.tag}</div>
+              <p>{stand ? `#${stand.rank} on today's board` : 'On the board'}</p>
+              <p className="muted">Next player in a few seconds…</p>
+            </section>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
