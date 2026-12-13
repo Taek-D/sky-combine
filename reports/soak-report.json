@@ -1,225 +1,225 @@
 {
-  "date": "2026-12-10T14:11:43.957Z",
-  "planned": 300,
-  "runs": 300,
+  "date": "2026-12-13T05:56:12.006Z",
+  "planned": 500,
+  "runs": 500,
   "complete": true,
   "speed": 20,
   "note": "Each run is the full 4-drill session played at 20x speed by an in-page bot that sends real pointer events to the canvas. A leaderboard window stays open the whole time.",
-  "heapGrowthMB": 0.02,
+  "heapGrowthMB": 0.21,
   "nodeGrowth": 0,
   "listenerGrowth": 0,
-  "worstFrameP95ms": 106.1,
+  "worstFrameP95ms": 73.4,
   "finalScreen": "attract",
   "samples": [
     {
       "run": 0,
-      "heapMB": 2.94,
-      "nodes": 102,
-      "listeners": 324,
-      "boardHeapMB": 2.35,
-      "frameP95": 106.1,
-      "frameMax": 106.1,
+      "heapMB": 3.05,
+      "nodes": 103,
+      "listeners": 332,
+      "boardHeapMB": 2.38,
+      "frameP95": 73.4,
+      "frameMax": 73.4,
       "elapsedS": 0
     },
     {
-      "run": 15,
-      "heapMB": 4.08,
-      "nodes": 141,
-      "listeners": 324,
-      "boardHeapMB": 2.9,
-      "frameP95": 16.8,
-      "frameMax": 16.8,
-      "elapsedS": 73
-    },
-    {
-      "run": 30,
-      "heapMB": 4.15,
-      "nodes": 141,
-      "listeners": 324,
-      "boardHeapMB": 2.97,
-      "frameP95": 16.7,
-      "frameMax": 16.8,
-      "elapsedS": 146
-    },
-    {
-      "run": 45,
-      "heapMB": 3.97,
-      "nodes": 141,
-      "listeners": 324,
-      "boardHeapMB": 3.05,
-      "frameP95": 16.8,
-      "frameMax": 16.8,
-      "elapsedS": 219
-    },
-    {
-      "run": 60,
-      "heapMB": 4,
-      "nodes": 141,
-      "listeners": 324,
-      "boardHeapMB": 2.9,
-      "frameP95": 16.8,
-      "frameMax": 16.8,
-      "elapsedS": 292
-    },
-    {
-      "run": 75,
-      "heapMB": 4.01,
-      "nodes": 141,
-      "listeners": 324,
-      "boardHeapMB": 2.95,
-      "frameP95": 16.8,
-      "frameMax": 16.8,
-      "elapsedS": 365
-    },
-    {
-      "run": 90,
-      "heapMB": 4.03,
-      "nodes": 141,
-      "listeners": 324,
-      "boardHeapMB": 2.96,
-      "frameP95": 16.7,
-      "frameMax": 16.8,
-      "elapsedS": 437
-    },
-    {
-      "run": 105,
-      "heapMB": 4.09,
-      "nodes": 141,
-      "listeners": 335,
-      "boardHeapMB": 2.97,
-      "frameP95": 16.7,
-      "frameMax": 16.8,
-      "elapsedS": 511
-    },
-    {
-      "run": 120,
-      "heapMB": 4.06,
-      "nodes": 141,
-      "listeners": 324,
-      "boardHeapMB": 2.99,
-      "frameP95": 16.7,
-      "frameMax": 16.8,
-      "elapsedS": 584
-    },
-    {
-      "run": 135,
-      "heapMB": 4.23,
-      "nodes": 141,
-      "listeners": 339,
-      "boardHeapMB": 2.99,
-      "frameP95": 16.8,
-      "frameMax": 16.8,
-      "elapsedS": 657
-    },
-    {
-      "run": 150,
-      "heapMB": 4.13,
-      "nodes": 141,
-      "listeners": 332,
-      "boardHeapMB": 2.99,
-      "frameP95": 16.7,
-      "frameMax": 16.8,
-      "elapsedS": 730
-    },
-    {
-      "run": 165,
-      "heapMB": 4.1,
-      "nodes": 141,
-      "listeners": 324,
-      "boardHeapMB": 2.99,
-      "frameP95": 16.8,
-      "frameMax": 16.8,
-      "elapsedS": 803
-    },
-    {
-      "run": 180,
-      "heapMB": 4.11,
-      "nodes": 141,
-      "listeners": 324,
-      "boardHeapMB": 2.99,
-      "frameP95": 16.8,
-      "frameMax": 16.8,
-      "elapsedS": 876
-    },
-    {
-      "run": 195,
-      "heapMB": 4.11,
-      "nodes": 141,
-      "listeners": 324,
-      "boardHeapMB": 2.99,
-      "frameP95": 16.8,
-      "frameMax": 16.8,
-      "elapsedS": 949
-    },
-    {
-      "run": 210,
-      "heapMB": 4.12,
-      "nodes": 141,
-      "listeners": 324,
-      "boardHeapMB": 3,
-      "frameP95": 16.7,
-      "frameMax": 16.8,
-      "elapsedS": 1022
-    },
-    {
-      "run": 225,
-      "heapMB": 4.13,
-      "nodes": 141,
-      "listeners": 324,
-      "boardHeapMB": 3,
-      "frameP95": 16.8,
-      "frameMax": 16.8,
-      "elapsedS": 1095
-    },
-    {
-      "run": 240,
-      "heapMB": 4.11,
-      "nodes": 141,
-      "listeners": 324,
+      "run": 25,
+      "heapMB": 4.27,
+      "nodes": 142,
+      "listeners": 343,
       "boardHeapMB": 3.02,
       "frameP95": 16.7,
       "frameMax": 16.8,
-      "elapsedS": 1168
+      "elapsedS": 130
     },
     {
-      "run": 255,
-      "heapMB": 4.13,
-      "nodes": 141,
-      "listeners": 324,
-      "boardHeapMB": 3.03,
+      "run": 50,
+      "heapMB": 4.1,
+      "nodes": 142,
+      "listeners": 332,
+      "boardHeapMB": 2.92,
+      "frameP95": 16.8,
+      "frameMax": 16.8,
+      "elapsedS": 261
+    },
+    {
+      "run": 75,
+      "heapMB": 4.11,
+      "nodes": 142,
+      "listeners": 332,
+      "boardHeapMB": 3.02,
       "frameP95": 16.7,
       "frameMax": 16.8,
-      "elapsedS": 1241
+      "elapsedS": 391
     },
     {
-      "run": 270,
-      "heapMB": 4.14,
-      "nodes": 141,
-      "listeners": 324,
-      "boardHeapMB": 3.03,
-      "frameP95": 16.8,
+      "run": 100,
+      "heapMB": 4.16,
+      "nodes": 142,
+      "listeners": 332,
+      "boardHeapMB": 3.04,
+      "frameP95": 16.7,
       "frameMax": 16.8,
-      "elapsedS": 1314
+      "elapsedS": 522
     },
     {
-      "run": 285,
-      "heapMB": 4.17,
-      "nodes": 141,
-      "listeners": 324,
-      "boardHeapMB": 3.03,
+      "run": 125,
+      "heapMB": 4.18,
+      "nodes": 142,
+      "listeners": 332,
+      "boardHeapMB": 3.05,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 652
+    },
+    {
+      "run": 150,
+      "heapMB": 4.19,
+      "nodes": 142,
+      "listeners": 332,
+      "boardHeapMB": 3.05,
       "frameP95": 16.8,
       "frameMax": 16.8,
-      "elapsedS": 1387
+      "elapsedS": 782
+    },
+    {
+      "run": 175,
+      "heapMB": 4.18,
+      "nodes": 142,
+      "listeners": 332,
+      "boardHeapMB": 3.06,
+      "frameP95": 16.8,
+      "frameMax": 16.8,
+      "elapsedS": 914
+    },
+    {
+      "run": 200,
+      "heapMB": 4.23,
+      "nodes": 142,
+      "listeners": 332,
+      "boardHeapMB": 3.06,
+      "frameP95": 16.8,
+      "frameMax": 16.8,
+      "elapsedS": 1044
+    },
+    {
+      "run": 225,
+      "heapMB": 4.24,
+      "nodes": 142,
+      "listeners": 332,
+      "boardHeapMB": 3.07,
+      "frameP95": 16.8,
+      "frameMax": 16.8,
+      "elapsedS": 1175
+    },
+    {
+      "run": 250,
+      "heapMB": 4.25,
+      "nodes": 142,
+      "listeners": 332,
+      "boardHeapMB": 3.09,
+      "frameP95": 16.8,
+      "frameMax": 16.8,
+      "elapsedS": 1305
+    },
+    {
+      "run": 275,
+      "heapMB": 4.27,
+      "nodes": 142,
+      "listeners": 332,
+      "boardHeapMB": 3.09,
+      "frameP95": 16.8,
+      "frameMax": 16.8,
+      "elapsedS": 1437
     },
     {
       "run": 300,
-      "heapMB": 4.17,
-      "nodes": 141,
-      "listeners": 324,
-      "boardHeapMB": 3.03,
-      "frameP95": 16.8,
+      "heapMB": 4.28,
+      "nodes": 142,
+      "listeners": 332,
+      "boardHeapMB": 3.1,
+      "frameP95": 16.7,
       "frameMax": 16.8,
-      "elapsedS": 1460
+      "elapsedS": 1567
+    },
+    {
+      "run": 325,
+      "heapMB": 4.28,
+      "nodes": 142,
+      "listeners": 332,
+      "boardHeapMB": 3.1,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 1698
+    },
+    {
+      "run": 350,
+      "heapMB": 4.29,
+      "nodes": 142,
+      "listeners": 332,
+      "boardHeapMB": 3.1,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 1830
+    },
+    {
+      "run": 375,
+      "heapMB": 4.73,
+      "nodes": 142,
+      "listeners": 347,
+      "boardHeapMB": 3.1,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 1960
+    },
+    {
+      "run": 400,
+      "heapMB": 4.3,
+      "nodes": 142,
+      "listeners": 332,
+      "boardHeapMB": 3.1,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 2092
+    },
+    {
+      "run": 425,
+      "heapMB": 4.8,
+      "nodes": 142,
+      "listeners": 347,
+      "boardHeapMB": 3.1,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 2223
+    },
+    {
+      "run": 450,
+      "heapMB": 4.29,
+      "nodes": 142,
+      "listeners": 332,
+      "boardHeapMB": 3.11,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 2354
+    },
+    {
+      "run": 475,
+      "heapMB": 4.3,
+      "nodes": 142,
+      "listeners": 332,
+      "boardHeapMB": 3.11,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 2485
+    },
+    {
+      "run": 500,
+      "heapMB": 4.31,
+      "nodes": 142,
+      "listeners": 332,
+      "boardHeapMB": 3.11,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 2617
     }
   ]
 }
