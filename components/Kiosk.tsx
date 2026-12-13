@@ -10,6 +10,7 @@ import { drawSession, fitViewport, toClient, toVirtual, DRILL_TEXT, type Viewpor
 import { recordsHeldBy, RECORD_TEXT, todaysBest } from '@/lib/records';
 import { saveRun, setTag, standing, topForDay, getSetting, visibleRunsForDay, type RunRecord } from '@/lib/store/db';
 import { listen, notify } from '@/lib/channel';
+import { useBoothScreen } from '@/lib/booth';
 import { sfx, unlockAudio, setSoundEnabled } from '@/lib/sound';
 import { cleanTag, TAG_ALPHABET, TAG_LEN } from '@/lib/tag';
 
@@ -30,6 +31,7 @@ function readParams() {
 }
 
 export default function Kiosk({ fontFamily }: { fontFamily: string }) {
+  useBoothScreen();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sessionRef = useRef<Session | null>(null);
   const attractDemoRef = useRef<AttractDemo | null>(null);
@@ -50,6 +52,8 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
   const [top, setTop] = useState<RunRecord[]>([]);
   const [tag, setTagInput] = useState('');
   const [eventName, setEventName] = useState('Cloud9 Booth');
+  const [fullscreenPrompt, setFullscreenPrompt] = useState(false);
+  const fullscreenPromptTimerRef = useRef<number>(0);
 
   const setScreen = useCallback((s: Screen) => {
     screenRef.current = s;
@@ -69,9 +73,20 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
 
   useEffect(() => {
     void refreshTop();
-    return listen((m) => {
+    const off = listen((m) => {
+      if (m.type === 'fullscreen-request') {
+        if (document.fullscreenElement) return;
+        setFullscreenPrompt(true);
+        window.clearTimeout(fullscreenPromptTimerRef.current);
+        fullscreenPromptTimerRef.current = window.setTimeout(() => setFullscreenPrompt(false), 30000);
+        return;
+      }
       if (m.type !== 'player-status') void refreshTop();
     });
+    return () => {
+      off();
+      window.clearTimeout(fullscreenPromptTimerRef.current);
+    };
   }, [refreshTop]);
 
   // canvas sizing
@@ -267,6 +282,7 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
     const before = s.currentDrill?.view(vnow());
     const nFlash = before?.flashes.length ?? 0;
     const reflexBefore = before?.reflex?.state;
+    if (e.pointerType !== 'mouse') s.pointerMove(p, vnow());
     s.pointerDown(p, vnow());
     const after = s.currentDrill?.view(vnow());
     if (after?.reflex) {
@@ -334,6 +350,16 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
 
   const style = run ? STYLES[run.style] : null;
 
+  const goFullscreen = () => {
+    setFullscreenPrompt(false);
+    window.clearTimeout(fullscreenPromptTimerRef.current);
+    try {
+      void document.documentElement.requestFullscreen?.().catch(() => {});
+    } catch {
+      // Fullscreen is optional and may be denied by the browser.
+    }
+  };
+
   return (
     <div className="kiosk" data-screen={screen}>
       <canvas
@@ -344,6 +370,12 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
         onPointerMove={onPointerMove}
         style={{ visibility: screen === 'playing' || screen === 'attract' ? 'visible' : 'hidden', opacity: screen === 'attract' ? 0.55 : 1 }}
       />
+
+      {fullscreenPrompt && (
+        <button className="fs-prompt" data-testid="fullscreen-prompt" onClick={goFullscreen}>
+          Tap here to go full screen
+        </button>
+      )}
 
       {screen === 'attract' && (
         <button className="attract" data-testid="start" onClick={startRun}>

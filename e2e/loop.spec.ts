@@ -2,6 +2,22 @@ import { expect, test } from '@playwright/test';
 import { SPEED, openKiosk, playOneRun, screen } from './helpers';
 import { installBot } from './bot';
 
+function installWakeLockMock() {
+  const state = { requests: [] as string[], sentinels: [] as Array<{ released: boolean; release: () => Promise<void> }> };
+  Object.defineProperty(window, '__wakeState', { configurable: true, value: state });
+  Object.defineProperty(navigator, 'wakeLock', {
+    configurable: true,
+    value: {
+      request: async (type: string) => {
+        state.requests.push(type);
+        const sentinel = { released: false, release: async () => { sentinel.released = true; } };
+        state.sentinels.push(sentinel);
+        return sentinel;
+      },
+    },
+  });
+}
+
 test.describe('booth loop', () => {
   test('start -> four drills -> player card -> tag -> back to attract, board updates live', async ({ page, context }) => {
     const board = await context.newPage();
@@ -59,6 +75,78 @@ test.describe('booth loop', () => {
     expect(tags).toContain('AAA');
     expect(values).toHaveLength(4);
     expect(values.every((value) => value !== '—')).toBe(true);
+  });
+
+  test('kiosk and board block browser gestures, keep the screen awake, and leave operator defaults alone', async ({ page, context }) => {
+    await page.addInitScript(installWakeLockMock);
+    await openKiosk(page);
+    await page.waitForFunction(() => (window as any).__wakeState?.requests.length === 1);
+
+    const kioskEvents = await page.evaluate(() => {
+      const target = document.querySelector('.kiosk')!;
+      return ['contextmenu', 'selectstart', 'dragstart'].map((type) => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        return event.defaultPrevented;
+      });
+    });
+    expect(kioskEvents).toEqual([true, true, true]);
+
+    await page.evaluate(() => {
+      const state = (window as any).__wakeState;
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      state.sentinels[0].released = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForFunction(() => (window as any).__wakeState.requests.length === 2);
+
+    const board = await context.newPage();
+    await board.addInitScript(installWakeLockMock);
+    await board.goto('/board/');
+    await board.getByTestId('board').waitFor();
+    await board.waitForFunction(() => (window as any).__wakeState?.requests.length === 1);
+    const boardEvents = await board.evaluate(() => {
+      const target = document.querySelector('.board')!;
+      return ['contextmenu', 'selectstart', 'dragstart'].map((type) => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        return event.defaultPrevented;
+      });
+    });
+    expect(boardEvents).toEqual([true, true, true]);
+
+    const operator = await context.newPage();
+    await operator.goto('/operator/');
+    await operator.getByTestId('pin').fill('0000');
+    await operator.getByRole('button', { name: 'Unlock' }).click();
+    const operatorEvents = await operator.evaluate(() => {
+      const target = document.querySelector('.operator')!;
+      return ['contextmenu', 'selectstart', 'dragstart'].map((type) => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        return event.defaultPrevented;
+      });
+    });
+    expect(operatorEvents).toEqual([false, false, false]);
+  });
+
+  test('operator can ask the kiosk to show the full-screen prompt', async ({ page, context }) => {
+    await openKiosk(page);
+    await expect(page.getByTestId('fullscreen-prompt')).toHaveCount(0);
+
+    const operator = await context.newPage();
+    await operator.goto('/operator/');
+    await operator.getByTestId('pin').fill('0000');
+    await operator.getByRole('button', { name: 'Unlock' }).click();
+    await operator.getByRole('button', { name: 'Kiosk full screen' }).click();
+
+    const prompt = page.getByTestId('fullscreen-prompt');
+    await expect(prompt).toBeVisible();
+    await prompt.click();
+    await expect(prompt).toHaveCount(0);
+    expect(await screen(page)).toBe('attract');
   });
 
   test('attract demo runs and the first click starts a clean run', async ({ page }) => {

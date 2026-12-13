@@ -5,10 +5,12 @@ import { listen } from '@/lib/channel';
 import { STYLES } from '@/lib/engine/scoring';
 import { DRILL_ORDER, type DrillId } from '@/lib/engine/types';
 import { RECORD_TEXT, todaysBest, type DayRecord } from '@/lib/records';
+import { useBoothScreen } from '@/lib/booth';
 import { getSetting, latestRun, localDay, topAllTime, topForDay, visibleRunsForDay, type RunRecord } from '@/lib/store/db';
 
 /** Second-monitor leaderboard. Updates live from the game window, no network. */
 export default function Board() {
+  useBoothScreen();
   const [top, setTop] = useState<RunRecord[]>([]);
   const [todayRecords, setTodayRecords] = useState<Partial<Record<DrillId, DayRecord>>>({});
   const [best, setBest] = useState<RunRecord | null>(null);
@@ -35,6 +37,7 @@ export default function Board() {
   useEffect(() => {
     void refresh();
     const off = listen((m) => {
+      if (m.type === 'fullscreen-request') return;
       if (m.type === 'player-status') {
         setLive(m.status);
         return;

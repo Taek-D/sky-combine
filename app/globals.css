@@ -22,7 +22,13 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 
 /* ---------- kiosk ---------- */
 .kiosk { position: fixed; inset: 0; }
+.kiosk, .board {
+  touch-action: manipulation; overscroll-behavior: none; -webkit-touch-callout: none;
+  user-select: none; -webkit-user-select: none;
+}
+.kiosk img, .kiosk svg, .kiosk canvas, .board img, .board svg, .board canvas { -webkit-user-drag: none; }
 .play-canvas { position: absolute; inset: 0; display: block; cursor: crosshair; touch-action: none; }
+.fs-prompt { position: fixed; top: 16px; left: 50%; z-index: 20; transform: translateX(-50%); border: 1px solid var(--line); border-radius: 12px; padding: 12px 18px; background: var(--panel); color: var(--white); font-size: 16px; font-weight: 700; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4); }
 
 .attract {
   position: absolute; inset: 0; width: 100%; border: 0; padding: 0; text-align: center;

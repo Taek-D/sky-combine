@@ -7,6 +7,7 @@ export type SkyMessage =
   | { type: 'run-updated'; id: number }
   | { type: 'cleared' }
   | { type: 'settings' }
+  | { type: 'fullscreen-request' }
   | { type: 'player-status'; status: 'attract' | 'playing' | 'result' };
 
 const NAME = 'sky-combine';
