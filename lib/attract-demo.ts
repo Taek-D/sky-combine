@@ -1,7 +1,8 @@
-import { Session } from './engine/session';
-import { VH, VW, type SessionView, type Vec } from './engine/types';
+import { DEFAULT_CONFIG, Session } from './engine/session';
+import { DRILL_ORDER, VH, VW, type SessionView, type Vec } from './engine/types';
 
 export const ATTRACT_DEMO_SEED = 0x534b5943;
+export const ATTRACT_DEMO_LENGTH_MS = DRILL_ORDER.length * DEFAULT_CONFIG.drillMs;
 
 export class AttractDemo {
   private session: Session;
@@ -37,8 +38,9 @@ export class AttractDemo {
   }
 
   private createSession() {
-    const session = new Session({ seed: this.seed });
+    const session = new Session({ seed: this.seed, countdownMs: 0, introMs: 0 });
     session.start(0);
+    session.update(0);
     return session;
   }
 

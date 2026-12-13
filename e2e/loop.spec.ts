@@ -156,6 +156,17 @@ test.describe('booth loop', () => {
       return demo?.phase === 'drill';
     }, null, { timeout: 5000 });
 
+    const phases = await page.evaluate(() => new Promise<string[]>((resolve) => {
+      const sampled: string[] = [];
+      const sample = () => {
+        sampled.push((window as any).__sky.demo()?.phase ?? 'missing');
+        if (sampled.length === 60) resolve(sampled);
+        else requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    }));
+    expect([...new Set(phases)]).toEqual(['drill']);
+
     const demo = await page.evaluate(() => (window as any).__sky.demo());
     expect(await screen(page)).toBe('attract');
     expect(demo.drillIndex).toBe(0);

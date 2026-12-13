@@ -220,7 +220,7 @@ export function drawSession(ctx: CanvasRenderingContext2D, vp: Viewport, v: Sess
     const n = Math.ceil(v.phaseLeftMs / 1000);
     centerText(ctx, 'GET READY', VH / 2 - 150, 48, C.dim, fam);
     centerText(ctx, String(Math.max(1, n)), VH / 2 + 10, 240, C.sky, fam);
-    centerText(ctx, 'Four drills. Under 90 seconds. Mouse only.', VH / 2 + 190, 32, C.white, fam, 500);
+    centerText(ctx, 'Four drills. Under 90 seconds. Mouse or touch.', VH / 2 + 190, 32, C.white, fam, 500);
     return;
   }
   if (v.phase === 'intro') {

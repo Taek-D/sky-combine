@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Radar from './Radar';
 import { AttractDemo, ATTRACT_DEMO_SEED } from '@/lib/attract-demo';
-import { DEFAULT_CONFIG, Session } from '@/lib/engine/session';
+import { Session } from '@/lib/engine/session';
 import { STYLES } from '@/lib/engine/scoring';
 import type { DrillId, SessionView } from '@/lib/engine/types';
 import { drawSession, fitViewport, toClient, toVirtual, DRILL_TEXT, type Viewport } from '@/lib/render';
@@ -150,12 +150,6 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
       stopLoop();
       if (document.hidden) return;
       if (motion.matches) {
-        if (demo.now === 0) {
-          const firstDrillAt = DEFAULT_CONFIG.countdownMs + DEFAULT_CONFIG.introMs;
-          for (let elapsed = 0; elapsed < firstDrillAt; elapsed += 250) {
-            demo.tick(Math.min(250, firstDrillAt - elapsed));
-          }
-        }
         draw();
         return;
       }
