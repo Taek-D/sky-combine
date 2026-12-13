@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Radar from './Radar';
-import { Session } from '@/lib/engine/session';
+import { AttractDemo, ATTRACT_DEMO_SEED } from '@/lib/attract-demo';
+import { DEFAULT_CONFIG, Session } from '@/lib/engine/session';
 import { STYLES } from '@/lib/engine/scoring';
 import type { SessionView } from '@/lib/engine/types';
 import { drawSession, fitViewport, toClient, toVirtual, DRILL_TEXT, type Viewport } from '@/lib/render';
@@ -30,8 +31,10 @@ function readParams() {
 export default function Kiosk({ fontFamily }: { fontFamily: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sessionRef = useRef<Session | null>(null);
+  const attractDemoRef = useRef<AttractDemo | null>(null);
   const vpRef = useRef<Viewport>({ scale: 1, ox: 0, oy: 0, dpr: 1 });
   const rafRef = useRef<number>(0);
+  const demoRafRef = useRef<number>(0);
   const paramsRef = useRef(readParams());
   const screenRef = useRef<Screen>('attract');
   const screenSinceRef = useRef(-Infinity); // no guard on first load
@@ -87,6 +90,81 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
     window.addEventListener('resize', resize);
     return () => window.removeEventListener('resize', resize);
   }, []);
+
+  const stopAttractDemo = useCallback(() => {
+    cancelAnimationFrame(demoRafRef.current);
+    demoRafRef.current = 0;
+    attractDemoRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    if (screen !== 'attract' || screenRef.current !== 'attract') return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const demo = new AttractDemo(paramsRef.current.seed ?? ATTRACT_DEMO_SEED);
+    attractDemoRef.current = demo;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let lastFrameAt: number | null = null;
+
+    const draw = () => {
+      if (screenRef.current !== 'attract' || attractDemoRef.current !== demo) return;
+      const ctx = canvas.getContext('2d');
+      if (ctx) drawSession(ctx, vpRef.current, demo.view, demo.now, fontFamily);
+    };
+
+    const stopLoop = () => {
+      cancelAnimationFrame(demoRafRef.current);
+      demoRafRef.current = 0;
+      lastFrameAt = null;
+    };
+
+    const frame = (timestamp: number) => {
+      demoRafRef.current = 0;
+      if (document.hidden || screenRef.current !== 'attract' || attractDemoRef.current !== demo) return;
+      const delta = lastFrameAt === null ? 0 : (timestamp - lastFrameAt) * paramsRef.current.speed;
+      lastFrameAt = timestamp;
+      demo.tick(delta);
+      draw();
+      if (!motion.matches) demoRafRef.current = requestAnimationFrame(frame);
+    };
+
+    const startLoop = () => {
+      stopLoop();
+      if (document.hidden) return;
+      if (motion.matches) {
+        if (demo.now === 0) {
+          const firstDrillAt = DEFAULT_CONFIG.countdownMs + DEFAULT_CONFIG.introMs;
+          for (let elapsed = 0; elapsed < firstDrillAt; elapsed += 250) {
+            demo.tick(Math.min(250, firstDrillAt - elapsed));
+          }
+        }
+        draw();
+        return;
+      }
+      demoRafRef.current = requestAnimationFrame(frame);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) stopLoop();
+      else startLoop();
+    };
+    const onResize = () => {
+      if (motion.matches) draw();
+    };
+
+    startLoop();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('resize', onResize);
+    motion.addEventListener('change', startLoop);
+    return () => {
+      stopLoop();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('resize', onResize);
+      motion.removeEventListener('change', startLoop);
+      if (attractDemoRef.current === demo) attractDemoRef.current = null;
+    };
+  }, [screen, fontFamily]);
 
   const backToAttract = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
@@ -150,6 +228,7 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
 
   const startRun = useCallback(() => {
     if (performance.now() - screenSinceRef.current < ATTRACT_GUARD / paramsRef.current.speed) return;
+    stopAttractDemo();
     unlockAudio();
     const s = new Session({ seed: paramsRef.current.seed ?? undefined });
     s.start(vnow());
@@ -159,7 +238,7 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
     cancelAnimationFrame(rafRef.current);
     rafRef.current = requestAnimationFrame(loop);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loop, setScreen]);
+  }, [loop, setScreen, stopAttractDemo]);
 
   useEffect(() => () => cancelAnimationFrame(rafRef.current), []);
 
@@ -230,6 +309,12 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
       screen: () => screenRef.current,
       speed: () => paramsRef.current.speed,
       runs: () => runCounterRef.current,
+      demo: () => {
+        const demo = attractDemoRef.current;
+        return demo && screenRef.current === 'attract'
+          ? { now: demo.now, phase: demo.view.phase, drillIndex: demo.view.drillIndex, drillId: demo.view.drillId }
+          : null;
+      },
       view: () => {
         const s = sessionRef.current;
         return s ? s.view(vnow()) : null;
@@ -253,7 +338,7 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
         data-testid="play-canvas"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        style={{ visibility: screen === 'playing' ? 'visible' : 'hidden' }}
+        style={{ visibility: screen === 'playing' || screen === 'attract' ? 'visible' : 'hidden', opacity: screen === 'attract' ? 0.55 : 1 }}
       />
 
       {screen === 'attract' && (

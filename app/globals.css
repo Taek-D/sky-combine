@@ -27,8 +27,8 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 .attract {
   position: absolute; inset: 0; width: 100%; border: 0; padding: 0; text-align: center;
   background:
-    radial-gradient(1200px 600px at 50% 0%, rgba(56, 182, 255, 0.18), transparent 60%),
-    linear-gradient(var(--bg), var(--bg));
+    radial-gradient(1200px 600px at 50% 0%, rgba(56, 182, 255, 0.1), transparent 60%),
+    linear-gradient(rgba(6, 12, 24, 0.32), rgba(6, 12, 24, 0.4));
   display: flex; flex-direction: column; align-items: center; justify-content: center;
 }
 .attract-inner { display: flex; flex-direction: column; align-items: center; gap: 18px; }
@@ -42,6 +42,7 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 .drill-chip small { color: var(--dim); font-weight: 500; font-size: 14px; }
 .cta { margin: 18px 0 0; font-size: 26px; font-weight: 700; letter-spacing: 0.12em; animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .cta { animation: none; } }
 .mini-board { margin-top: 18px; width: min(520px, 90vw); background: rgba(13, 24, 48, 0.7); border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; text-align: left; }
 .mini-board h2 { margin: 0 0 8px; font-size: 14px; letter-spacing: 0.18em; color: var(--dim); }
 .mini-board ol, .board-list ol { list-style: none; margin: 0; padding: 0; }

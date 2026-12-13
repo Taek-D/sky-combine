@@ -34,6 +34,59 @@ test.describe('booth loop', () => {
     await expect(board.getByTestId('count-today')).toHaveText('1');
   });
 
+  test('attract demo runs and the first click starts a clean run', async ({ page }) => {
+    await openKiosk(page, SPEED, 19);
+    await page.waitForFunction(() => {
+      const demo = (window as any).__sky.demo();
+      return demo?.phase === 'drill';
+    }, null, { timeout: 5000 });
+
+    const demo = await page.evaluate(() => (window as any).__sky.demo());
+    expect(await screen(page)).toBe('attract');
+    expect(demo.drillIndex).toBe(0);
+    expect(demo.now).toBeGreaterThan(0);
+
+    await page.getByTestId('start').click();
+    const view = await page.evaluate(() => (window as any).__sky.view());
+    expect(view.phase).toBe('countdown');
+    expect(view.drillIndex).toBe(0);
+    expect(view.drill).toBeNull();
+    expect(await page.evaluate(() => (window as any).__sky.runs())).toBe(0);
+    expect(await page.evaluate(() => (window as any).__sky.demo())).toBeNull();
+  });
+
+  test('reduced motion keeps the attract preview on one static frame', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openKiosk(page, SPEED, 23);
+    await page.waitForFunction(() => !!(window as any).__sky.demo());
+    const initial = await page.evaluate(() => (window as any).__sky.demo());
+    expect(initial.phase).toBe('drill');
+
+    await page.waitForTimeout(150);
+    expect(await page.evaluate(() => (window as any).__sky.demo())).toEqual(initial);
+  });
+
+  test('attract preview pauses while hidden and resumes without catching up', async ({ page }) => {
+    await openKiosk(page, SPEED, 29);
+    await page.waitForFunction(() => (window as any).__sky.demo()?.now > 0);
+    const before = await page.evaluate(() => (window as any).__sky.demo());
+
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => (window as any).__sky.demo())).toEqual(before);
+
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForFunction((now) => (window as any).__sky.demo()?.now > now, before.now);
+    const resumed = await page.evaluate(() => (window as any).__sky.demo());
+    expect(resumed.now - before.now).toBeLessThan(2000);
+  });
+
   test('second player ranks against the first one', async ({ page }) => {
     await openKiosk(page, SPEED, 5);
     await playOneRun(page, { skill: 0.9, tag: 'AAA' });
