@@ -68,6 +68,7 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 .drill-rows li { display: grid; grid-template-columns: 120px 1fr 70px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 19px; }
 .drill-rows b { text-align: right; font-variant-numeric: tabular-nums; }
 .standing { margin: 14px 0 0; font-size: 20px; font-weight: 600; }
+.new-record { margin: 8px 0 0; color: var(--green); font-size: 16px; font-weight: 600; }
 .radar-ring { fill: none; stroke: var(--line); stroke-width: 1.5; }
 .radar-axis { stroke: var(--line); stroke-width: 1.5; }
 .radar-label { fill: var(--dim); font-size: 13px; font-weight: 700; letter-spacing: 0.1em; }
@@ -113,6 +114,12 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 .side-card { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 20px 24px; }
 .side-tag { font-size: 40px; font-weight: 700; letter-spacing: 0.08em; }
 .side-score { font-size: 56px; font-weight: 700; color: var(--sky); font-variant-numeric: tabular-nums; }
+.best-card { padding: 16px 20px; }
+.best-list { list-style: none; margin: 0; padding: 0; }
+.best-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.best-label { display: block; color: var(--dim); font-size: 10px; font-weight: 700; letter-spacing: 0.1em; }
+.best-tag { font-size: 15px; letter-spacing: 0.08em; }
+.best-value { color: var(--sky); font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .big { font-size: 28px; }
 .board .disclaimer { position: static; }
 

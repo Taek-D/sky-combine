@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { listen } from '@/lib/channel';
 import { STYLES } from '@/lib/engine/scoring';
+import { DRILL_ORDER, type DrillId } from '@/lib/engine/types';
+import { RECORD_TEXT, todaysBest, type DayRecord } from '@/lib/records';
 import { getSetting, latestRun, localDay, topAllTime, topForDay, visibleRunsForDay, type RunRecord } from '@/lib/store/db';
 
 /** Second-monitor leaderboard. Updates live from the game window, no network. */
 export default function Board() {
   const [top, setTop] = useState<RunRecord[]>([]);
+  const [todayRecords, setTodayRecords] = useState<Partial<Record<DrillId, DayRecord>>>({});
   const [best, setBest] = useState<RunRecord | null>(null);
   const [last, setLast] = useState<RunRecord | null>(null);
   const [count, setCount] = useState(0);
@@ -25,6 +28,7 @@ export default function Board() {
     setBest(b[0] ?? null);
     setLast(l ?? null);
     setCount(all.length);
+    setTodayRecords(todaysBest(all));
     setEventName(await getSetting('eventName', 'Cloud9 Booth'));
   }, []);
 
@@ -110,6 +114,23 @@ export default function Board() {
             ) : (
               <p className="muted">—</p>
             )}
+          </div>
+          <div className="side-card best-card" data-testid="today-best">
+            <p className="eyebrow">TODAY&apos;S BEST</p>
+            <ol className="best-list" data-testid="today-best-list">
+              {DRILL_ORDER.map((drill) => {
+                const record = todayRecords[drill];
+                return (
+                  <li key={drill}>
+                    <span>
+                      <small className="best-label">{RECORD_TEXT[drill].label}</small>
+                      <strong className="best-tag">{record?.tag ?? '—'}</strong>
+                    </span>
+                    <b className="best-value">{record?.text ?? '—'}</b>
+                  </li>
+                );
+              })}
+            </ol>
           </div>
           <div className="side-card">
             <p className="eyebrow">PLAYERS TODAY</p>

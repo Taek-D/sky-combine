@@ -5,9 +5,10 @@ import Radar from './Radar';
 import { AttractDemo, ATTRACT_DEMO_SEED } from '@/lib/attract-demo';
 import { DEFAULT_CONFIG, Session } from '@/lib/engine/session';
 import { STYLES } from '@/lib/engine/scoring';
-import type { SessionView } from '@/lib/engine/types';
+import type { DrillId, SessionView } from '@/lib/engine/types';
 import { drawSession, fitViewport, toClient, toVirtual, DRILL_TEXT, type Viewport } from '@/lib/render';
-import { saveRun, setTag, standing, topForDay, getSetting, type RunRecord } from '@/lib/store/db';
+import { recordsHeldBy, RECORD_TEXT, todaysBest } from '@/lib/records';
+import { saveRun, setTag, standing, topForDay, getSetting, visibleRunsForDay, type RunRecord } from '@/lib/store/db';
 import { listen, notify } from '@/lib/channel';
 import { sfx, unlockAudio, setSoundEnabled } from '@/lib/sound';
 import { cleanTag, TAG_ALPHABET, TAG_LEN } from '@/lib/tag';
@@ -45,6 +46,7 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
   const [screen, setScreenState] = useState<Screen>('attract');
   const [run, setRun] = useState<RunRecord | null>(null);
   const [stand, setStand] = useState<{ rank: number; pct: number; count: number } | null>(null);
+  const [newRecords, setNewRecords] = useState<DrillId[]>([]);
   const [top, setTop] = useState<RunRecord[]>([]);
   const [tag, setTagInput] = useState('');
   const [eventName, setEventName] = useState('Cloud9 Booth');
@@ -171,6 +173,7 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
     sessionRef.current = null;
     setRun(null);
     setStand(null);
+    setNewRecords([]);
     setTagInput('');
     setScreen('attract');
     void refreshTop();
@@ -181,6 +184,7 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
       if (!s.result) return;
       sfx.finish();
       const rec = await saveRun(s.result);
+      setNewRecords(recordsHeldBy(rec.id, todaysBest(await visibleRunsForDay(rec.day))));
       runCounterRef.current++;
       setRun(rec);
       setStand(await standing(rec));
@@ -409,6 +413,11 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
               <p className="standing" data-testid="standing">
                 #{stand.rank} of {stand.count} today
                 {stand.count > 1 ? ` · better than ${stand.pct}% of today's players` : ' · first score of the day'}
+              </p>
+            )}
+            {newRecords.length > 0 && (
+              <p className="new-record" data-testid="new-record">
+                New record today: {newRecords.map((drill) => RECORD_TEXT[drill].phrase).join(', ')}
               </p>
             )}
           </section>

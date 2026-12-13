@@ -34,6 +34,33 @@ test.describe('booth loop', () => {
     await expect(board.getByTestId('count-today')).toHaveText('1');
   });
 
+  test("today's best card shows records after two runs", async ({ page, context }) => {
+    const board = await context.newPage();
+    await board.goto('/board/');
+    await openKiosk(page, SPEED, 31);
+
+    await page.evaluate(() => (window as any).__bot.play({ skill: 0.9, skipTag: true }));
+    await expect(page.getByTestId('result')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('new-record')).toContainText('New record today:');
+    for (const ch of ['A', 'A', 'A']) await page.locator(`[data-letter="${ch}"]`).click();
+    await page.getByTestId('save-tag').click();
+    await expect(page.getByTestId('saved')).toContainText('AAA');
+    await expect.poll(() => screen(page), { timeout: 10_000 }).toBe('attract');
+
+    await playOneRun(page, { skill: 0.2, tag: 'BBB' });
+    const records = board.getByTestId('today-best');
+    await expect(records).toContainText("TODAY'S BEST");
+    const rows = records.getByTestId('today-best-list').locator('li');
+    await expect(rows).toHaveCount(4);
+    const tags = await rows.locator('.best-tag').allTextContents();
+    const values = await rows.locator('.best-value').allTextContents();
+    expect(tags).toHaveLength(4);
+    expect(tags.every((tag) => tag === 'AAA' || tag === 'BBB')).toBe(true);
+    expect(tags).toContain('AAA');
+    expect(values).toHaveLength(4);
+    expect(values.every((value) => value !== '—')).toBe(true);
+  });
+
   test('attract demo runs and the first click starts a clean run', async ({ page }) => {
     await openKiosk(page, SPEED, 19);
     await page.waitForFunction(() => {

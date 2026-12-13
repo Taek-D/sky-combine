@@ -18,6 +18,7 @@ export interface RunRecord {
   event: string;
   /** 1 = hidden by operator (kept for stats, not shown on boards) */
   hidden: 0 | 1;
+  raw?: Partial<Record<DrillId, Record<string, number>>>;
 }
 
 interface Setting {
@@ -66,9 +67,11 @@ export async function saveRun(result: RunResult): Promise<RunRecord> {
   const now = Date.now();
   const scores = {} as Record<DrillId, number>;
   const headlines = {} as Record<DrillId, string>;
+  const raw = {} as Record<DrillId, Record<string, number>>;
   for (const [id, d] of Object.entries(result.drills)) {
     scores[id as DrillId] = d.score;
     headlines[id as DrillId] = d.headline;
+    raw[id as DrillId] = d.raw;
   }
   const rec: RunRecord = {
     tag: DEFAULT_TAG,
@@ -82,6 +85,7 @@ export async function saveRun(result: RunResult): Promise<RunRecord> {
     day: localDay(now),
     event: await getSetting('eventName', 'Cloud9 Booth'),
     hidden: 0,
+    raw,
   };
   rec.id = await db().runs.add(rec);
   notify({ type: 'run-saved', id: rec.id });
