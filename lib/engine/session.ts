@@ -35,6 +35,8 @@ export class Session {
   private lastNow = 0;
   private drill: Drill | null = null;
   private scores: Partial<Record<DrillId, DrillScore>> = {};
+  private banked = 0;
+  private lastScore: DrillScore | null = null;
   result: RunResult | null = null;
   /** last time the player touched the mouse (virtual clock) */
   lastInputAt = 0;
@@ -88,8 +90,14 @@ export class Session {
       this.phase = 'drill';
       this.drill = createDrill(this.drillId, this.rng, this.cfg.drillMs);
       this.drill.start(at);
+      this.lastScore = null;
     } else if (this.phase === 'drill') {
-      if (this.drill) this.scores[this.drill.id] = this.drill.finish(at);
+      if (this.drill) {
+        const score = this.drill.finish(at);
+        this.scores[this.drill.id] = score;
+        this.banked += score.score;
+        this.lastScore = score;
+      }
       this.drill = null;
       this.drillIndex++;
       if (this.drillIndex >= DRILL_ORDER.length) {
@@ -125,13 +133,17 @@ export class Session {
 
   view(now: number): SessionView {
     const total = this.phaseLength();
+    const drill = this.drill ? this.drill.view(now) : null;
     return {
       phase: this.phase,
       drillIndex: this.drillIndex,
       drillId: this.drillId,
       phaseTotalMs: total,
       phaseLeftMs: Math.max(0, this.phaseStart + total - now),
-      drill: this.drill ? this.drill.view(now) : null,
+      drill,
+      banked: this.banked,
+      live: this.banked + (drill ? drill.live : 0),
+      lastScore: this.lastScore,
     };
   }
 }

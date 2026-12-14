@@ -34,7 +34,7 @@ export default function Radar({ scores, size = 300 }: { scores: Record<DrillId, 
           </g>
         );
       })}
-      <polygon points={poly} className="radar-shape" />
+      <polygon points={poly} className="radar-shape" style={{ transformOrigin: `${c}px ${c}px` }} />
     </svg>
   );
 }

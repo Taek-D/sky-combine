@@ -222,6 +222,30 @@ test.describe('booth loop', () => {
     await expect(rows.first()).toContainText('AAA');
   });
 
+  test('player card counts up, then reveals the tier and a number to chase', async ({ page }) => {
+    await openKiosk(page, SPEED, 41);
+    await playOneRun(page, { skill: 0.95, tag: 'TOP' });
+    await page.waitForTimeout(500);
+    await page.evaluate(() => (window as any).__bot.play({ skill: 0.3, skipTag: true }));
+    await expect(page.getByTestId('result')).toBeVisible({ timeout: 60_000 });
+    const final = Number(await page.getByTestId('total').textContent());
+    const shownAtStart = Number(await page.locator('.total').textContent());
+    expect(shownAtStart).toBeLessThan(final);
+    await expect(page.locator('.total')).toHaveText(String(final), { timeout: 5000 });
+    await expect(page.getByTestId('tier')).toHaveClass(/revealed/);
+    await expect(page.getByTestId('chase')).toContainText('to take #1 today');
+  });
+
+  test('with reduced motion the card shows the final total at once', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openKiosk(page, SPEED, 43);
+    await page.evaluate(() => (window as any).__bot.play({ skill: 0.8, skipTag: true }));
+    await expect(page.getByTestId('result')).toBeVisible({ timeout: 60_000 });
+    const final = await page.getByTestId('total').textContent();
+    expect(await page.locator('.total').textContent()).toBe(final);
+    await expect(page.getByTestId('tier')).toHaveClass(/revealed/);
+  });
+
   test('a walked-away run resets to attract and saves nothing', async ({ page }) => {
     await openKiosk(page, SPEED);
     await page.getByTestId('start').click();

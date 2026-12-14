@@ -17,6 +17,9 @@ export const ARENA = { left: 120, top: 150, right: VW - 120, bottom: VH - 70 } a
 
 const FLASH_MS = 450;
 
+/** HUD only: how many attempts before a ratio-based live score is shown in full. */
+export const LIVE_SETTLE = { reflexTrials: 3, callDecisions: 6 };
+
 export interface Drill {
   readonly id: DrillId;
   start(now: number): void;
@@ -33,8 +36,24 @@ abstract class BaseDrill implements Drill {
   protected targets: Target[] = [];
   protected nextId = 1;
   protected pointer: Vec | null = null;
+  private flashSeq = 0;
+  /** right actions in a row (Flick, Call); display only, never part of the score */
+  streak = 0;
+  bestStreak = 0;
 
   constructor(protected rng: Rng) {}
+
+  protected flash(x: number, y: number, at: number, kind: Flash['kind'], ms?: number) {
+    this.flashes.push({ x, y, at, kind, seq: ++this.flashSeq, streak: this.streak, ms });
+  }
+
+  protected countStreak(right: boolean) {
+    this.streak = right ? this.streak + 1 : 0;
+    if (this.streak > this.bestStreak) this.bestStreak = this.streak;
+  }
+
+  /** Points so far for the HUD. Must end at the same number finish() gives. */
+  protected abstract live(): number;
 
   start(_now: number): void {}
   update(now: number, _dt: number): void {
@@ -47,7 +66,16 @@ abstract class BaseDrill implements Drill {
   }
   protected abstract hud(): DrillHud;
   view(_now: number): DrillView {
-    return { id: this.id, targets: this.targets, flashes: this.flashes, hud: this.hud(), pointer: this.pointer };
+    return {
+      id: this.id,
+      targets: this.targets,
+      flashes: this.flashes,
+      hud: this.hud(),
+      pointer: this.pointer,
+      streak: this.streak,
+      bestStreak: this.bestStreak,
+      live: this.live(),
+    };
   }
   abstract finish(now: number): DrillScore;
 
@@ -139,10 +167,20 @@ export class ReflexDrill extends BaseDrill {
     return { ...super.view(now), reflex: { state: this.state, lastMs: this.lastMs, trials: this.trials } };
   }
 
-  finish(): DrillScore {
+  private score(): number {
     const m = median(this.trials);
     const base = m === null ? 0 : ((REFLEX.worst - m) / (REFLEX.worst - REFLEX.best)) * 1000;
-    const score = Math.round(clamp(base - this.falseStarts * REFLEX.falseStartPenalty, 0, 1000));
+    return Math.round(clamp(base - this.falseStarts * REFLEX.falseStartPenalty, 0, 1000));
+  }
+
+  /** The median of one or two clicks says little, so the HUD eases in over the first three. */
+  protected live(): number {
+    return Math.round(this.score() * Math.min(1, this.trials.length / LIVE_SETTLE.reflexTrials));
+  }
+
+  finish(): DrillScore {
+    const m = median(this.trials);
+    const score = this.score();
     return {
       id: this.id,
       score,
@@ -180,12 +218,22 @@ export class FlickDrill extends BaseDrill {
     if (dist(p.x, p.y, t.x, t.y) <= t.r) {
       this.hits++;
       this.hitTimes.push(now - t.bornAt);
-      this.flashes.push({ x: t.x, y: t.y, at: now, kind: 'hit' });
+      this.countStreak(true);
+      this.flash(t.x, t.y, now, 'hit', Math.round(now - t.bornAt));
       this.spawn(now, t);
     } else {
       this.misses++;
-      this.flashes.push({ x: p.x, y: p.y, at: now, kind: 'miss' });
+      this.countStreak(false);
+      this.flash(p.x, p.y, now, 'miss');
     }
+  }
+
+  private score(): number {
+    return Math.round(clamp(this.hits * FLICK.pointsPerHit - this.misses * FLICK.missPenalty, 0, 1000));
+  }
+
+  protected live(): number {
+    return this.score();
   }
 
   protected hud(): DrillHud {
@@ -195,7 +243,7 @@ export class FlickDrill extends BaseDrill {
   finish(): DrillScore {
     const shots = this.hits + this.misses;
     const acc = shots ? this.hits / shots : 0;
-    const score = Math.round(clamp(this.hits * FLICK.pointsPerHit - this.misses * FLICK.missPenalty, 0, 1000));
+    const score = this.score();
     const avg = this.hitTimes.length ? this.hitTimes.reduce((a, b) => a + b, 0) / this.hitTimes.length : 0;
     return {
       id: this.id,
@@ -216,6 +264,9 @@ export class TrackDrill extends BaseDrill {
   readonly id = 'track' as const;
   onMs = 0;
   totalMs = 0;
+  /** current unbroken time on target (display only) */
+  lockMs = 0;
+  bestLockMs = 0;
   private t0 = 0;
   private phase: number[] = [];
   private duration: number;
@@ -256,7 +307,24 @@ export class TrackDrill extends BaseDrill {
     t.y = p.y;
     this.totalMs += dt;
     t.locked = !!this.pointer && dist(this.pointer.x, this.pointer.y, t.x, t.y) <= t.r;
-    if (t.locked) this.onMs += dt;
+    if (t.locked) {
+      this.onMs += dt;
+      this.lockMs += dt;
+      if (this.lockMs > this.bestLockMs) this.bestLockMs = this.lockMs;
+    } else this.lockMs = 0;
+  }
+
+  /** Time on target out of the whole drill: climbs from 0 and ends at the real score. */
+  protected live(): number {
+    return Math.min(Math.round(clamp((this.onMs / this.duration) * 1000, 0, 1000)), this.score());
+  }
+
+  private score(): number {
+    return Math.round(clamp(this.pct * 1000, 0, 1000));
+  }
+
+  view(now: number): DrillView {
+    return { ...super.view(now), lockMs: this.lockMs };
   }
 
   get pct() {
@@ -268,7 +336,7 @@ export class TrackDrill extends BaseDrill {
   }
 
   finish(): DrillScore {
-    const score = Math.round(clamp(this.pct * 1000, 0, 1000));
+    const score = this.score();
     return { id: this.id, score, headline: `${Math.round(this.pct * 100)}% on target`, raw: { onTargetPct: this.pct } };
   }
 }
@@ -319,10 +387,14 @@ export class CallDrill extends BaseDrill {
       const keep: Target[] = [];
       for (const t of this.targets) {
         if (now - t.bornAt >= (t.ttl ?? 0)) {
-          if (t.kind === 'go') this.misses++;
-          else {
+          if (t.kind === 'go') {
+            this.misses++;
+            this.countStreak(false);
+            this.flash(t.x, t.y, now, 'expired');
+          } else {
             this.correctRejects++;
-            this.flashes.push({ x: t.x, y: t.y, at: now, kind: 'reject' });
+            this.countStreak(true);
+            this.flash(t.x, t.y, now, 'reject');
           }
         } else keep.push(t);
       }
@@ -349,10 +421,12 @@ export class CallDrill extends BaseDrill {
         if (t.kind === 'go') {
           this.hits++;
           this.rts.push(now - t.bornAt);
-          this.flashes.push({ x: t.x, y: t.y, at: now, kind: 'hit' });
+          this.countStreak(true);
+          this.flash(t.x, t.y, now, 'hit', Math.round(now - t.bornAt));
         } else {
           this.falseAlarms++;
-          this.flashes.push({ x: t.x, y: t.y, at: now, kind: 'false' });
+          this.countStreak(false);
+          this.flash(t.x, t.y, now, 'false');
         }
         this.targets.splice(i, 1);
         return;
@@ -364,13 +438,27 @@ export class CallDrill extends BaseDrill {
     return { label: 'CALLS', value: `${this.hits + this.correctRejects} / ${this.hits + this.correctRejects + this.misses + this.falseAlarms}` };
   }
 
-  finish(): DrillScore {
+  private get decided() {
+    return this.hits + this.misses + this.falseAlarms + this.correctRejects;
+  }
+
+  private score(): number {
     // targets still on screen at the buzzer are not counted
-    const decided = this.hits + this.misses + this.falseAlarms + this.correctRejects;
+    const decided = this.decided;
     const good = this.hits + this.correctRejects - CALL.falseAlarmWeight * this.falseAlarms;
     // 50% right is what random clicking gets, so it maps to 0; 100% maps to 1000
     const acc = decided ? good / decided : 0;
-    const score = Math.round(clamp(((acc - 0.5) / 0.5) * 1000, 0, 1000));
+    return Math.round(clamp(((acc - 0.5) / 0.5) * 1000, 0, 1000));
+  }
+
+  /** Accuracy after one call is noise, so the HUD eases in over the first six calls. */
+  protected live(): number {
+    return Math.round(this.score() * Math.min(1, this.decided / LIVE_SETTLE.callDecisions));
+  }
+
+  finish(): DrillScore {
+    const decided = this.decided;
+    const score = this.score();
     const avgRt = this.rts.length ? this.rts.reduce((a, b) => a + b, 0) / this.rts.length : 0;
     return {
       id: this.id,

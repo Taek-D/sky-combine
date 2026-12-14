@@ -28,7 +28,14 @@ export interface Flash {
   x: number;
   y: number;
   at: number;
-  kind: 'hit' | 'miss' | 'reject' | 'false';
+  /** reject = red square left alone (Call), expired = blue circle timed out (Call) */
+  kind: 'hit' | 'miss' | 'reject' | 'false' | 'expired';
+  /** increases by one per flash within a drill, so the effects layer can spot new ones */
+  seq: number;
+  /** streak after this event (0 = broken) */
+  streak: number;
+  /** time to hit in ms, for hits */
+  ms?: number;
 }
 
 export type ReflexState = 'wait' | 'go' | 'early' | 'show' | 'lapse';
@@ -45,6 +52,16 @@ export interface DrillView {
   hud: DrillHud;
   reflex?: { state: ReflexState; lastMs: number | null; trials: number[] };
   pointer?: Vec | null;
+  /** Flick and Call: right actions in a row. 0 for Reflex and Track. */
+  streak: number;
+  bestStreak: number;
+  /** Track only: how long the cursor has stayed on the target without leaving (ms) */
+  lockMs?: number;
+  /**
+   * Points earned so far in this drill, for the HUD only. It reaches the drill's real
+   * score by the end of the drill; the saved score always comes from finish().
+   */
+  live: number;
 }
 
 export interface DrillScore {
@@ -76,4 +93,10 @@ export interface SessionView {
   phaseLeftMs: number;
   phaseTotalMs: number;
   drill: DrillView | null;
+  /** sum of the finished drills' scores */
+  banked: number;
+  /** banked + the current drill's live points (HUD only) */
+  live: number;
+  /** score of the drill that just ended (shown during the next intro), else null */
+  lastScore: DrillScore | null;
 }

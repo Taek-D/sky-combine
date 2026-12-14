@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Radar from './Radar';
+import ScoreReveal from './ScoreReveal';
+import { Fx, type FxSoundKind } from '@/lib/fx';
+import { chaseLine, reflexGrade, streakSemitones } from '@/lib/feel';
 import { AttractDemo, ATTRACT_DEMO_SEED } from '@/lib/attract-demo';
 import { Session } from '@/lib/engine/session';
 import { STYLES } from '@/lib/engine/scoring';
@@ -21,6 +24,39 @@ const IDLE_ABORT_PLAY = 20000; // nobody touched the mouse during a run
 const IDLE_RESULT = 25000; // result screen left alone
 const SAVED_MS = 5000;
 const ATTRACT_GUARD = 700; // ignore stray clicks right after reset
+
+const REACT_PITCH = { LIGHTNING: 12, SHARP: 7, SOLID: 4, OK: 2, SLOW: 0 } as Record<string, number>;
+
+function playFx(kind: FxSoundKind, n: number) {
+  switch (kind) {
+    case 'hit':
+      return sfx.hitStreak(streakSemitones(n));
+    case 'react':
+      return sfx.hitStreak(REACT_PITCH[reflexGrade(n).word] ?? 0);
+    case 'miss':
+      return sfx.miss();
+    case 'wrong':
+    case 'early':
+      return sfx.bad();
+    case 'hold':
+      return sfx.hold();
+    case 'expired':
+    case 'slow':
+      return sfx.late();
+    case 'streak':
+      return sfx.streak(n);
+    case 'lock':
+      return sfx.lock();
+    case 'lockTick':
+      return sfx.lockTick(n);
+    case 'grade':
+      return sfx.grade(n);
+  }
+}
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 function readParams() {
   if (typeof window === 'undefined') return { speed: 1, seed: undefined as number | undefined };
@@ -44,6 +80,13 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
   const lastRealInputRef = useRef(0);
   const prevRef = useRef({ phase: '', drill: -1, count: -1, reflex: '' });
   const runCounterRef = useRef(0);
+  // effects for the real run (with sound) and for the muted attract preview
+  const fxRef = useRef<Fx | null>(null);
+  const demoFxRef = useRef<Fx | null>(null);
+  if (!fxRef.current) fxRef.current = new Fx(playFx);
+  if (!demoFxRef.current) demoFxRef.current = new Fx();
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [chase, setChase] = useState<string | null>(null);
 
   const [screen, setScreenState] = useState<Screen>('attract');
   const [run, setRun] = useState<RunRecord | null>(null);
@@ -89,6 +132,19 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
     };
   }, [refreshTop]);
 
+  // reduced motion: no shake or particles, no count-up
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const apply = () => {
+      fxRef.current!.reducedMotion = mq.matches;
+      demoFxRef.current!.reducedMotion = mq.matches;
+      setReducedMotion(mq.matches);
+    };
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
+
   // canvas sizing
   useEffect(() => {
     const resize = () => {
@@ -121,13 +177,18 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
 
     const demo = new AttractDemo(paramsRef.current.seed ?? ATTRACT_DEMO_SEED);
     attractDemoRef.current = demo;
+    const demoFx = demoFxRef.current!;
+    demoFx.reset();
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let lastFrameAt: number | null = null;
 
     const draw = () => {
       if (screenRef.current !== 'attract' || attractDemoRef.current !== demo) return;
       const ctx = canvas.getContext('2d');
-      if (ctx) drawSession(ctx, vpRef.current, demo.view, demo.now, fontFamily);
+      if (!ctx) return;
+      const view = demo.view;
+      demoFx.update(view, demo.now);
+      drawSession(ctx, vpRef.current, view, demo.now, fontFamily, demoFx);
     };
 
     const stopLoop = () => {
@@ -183,7 +244,9 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
     setRun(null);
     setStand(null);
     setNewRecords([]);
+    setChase(null);
     setTagInput('');
+    fxRef.current?.reset();
     setScreen('attract');
     void refreshTop();
   }, [refreshTop, setScreen]);
@@ -195,8 +258,11 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
       const rec = await saveRun(s.result);
       setNewRecords(recordsHeldBy(rec.id, todaysBest(await visibleRunsForDay(rec.day))));
       runCounterRef.current++;
+      const st = await standing(rec);
+      const topOther = (await topForDay(2)).find((r) => r.id !== rec.id)?.total ?? null;
+      setChase(chaseLine(rec.total, st.rank, st.count, topOther));
       setRun(rec);
-      setStand(await standing(rec));
+      setStand(st);
       setScreen('result');
     },
     [setScreen],
@@ -209,7 +275,8 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
       if (n !== p.count) sfx.tick();
       p.count = n;
     }
-    if (v.phase === 'intro' && (p.phase !== 'intro' || p.drill !== v.drillIndex)) sfx.drill();
+    // later intros open with the drill-result jingle from the effects layer instead
+    if (v.phase === 'intro' && v.drillIndex === 0 && (p.phase !== 'intro' || p.drill !== v.drillIndex)) sfx.drill();
     const rs = v.drill?.reflex?.state ?? '';
     if (rs === 'go' && p.reflex !== 'go') sfx.go();
     p.reflex = rs;
@@ -233,8 +300,10 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
     }
     const v = s.view(now);
     playSounds(v);
+    const fx = fxRef.current!;
+    fx.update(v, now);
     const ctx = c.getContext('2d');
-    if (ctx) drawSession(ctx, vpRef.current, v, now, fontFamily);
+    if (ctx) drawSession(ctx, vpRef.current, v, now, fontFamily, fx);
     rafRef.current = requestAnimationFrame(loop);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [finishRun, backToAttract, fontFamily]);
@@ -246,6 +315,7 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
     const s = new Session({ seed: paramsRef.current.seed ?? undefined });
     s.start(vnow());
     sessionRef.current = s;
+    fxRef.current?.reset();
     prevRef.current = { phase: '', drill: -1, count: -1, reflex: '' };
     setScreen('playing');
     cancelAnimationFrame(rafRef.current);
@@ -273,21 +343,9 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
     if (!s) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const p = toVirtual(vpRef.current, e.clientX - rect.left, e.clientY - rect.top);
-    const before = s.currentDrill?.view(vnow());
-    const nFlash = before?.flashes.length ?? 0;
-    const reflexBefore = before?.reflex?.state;
     if (e.pointerType !== 'mouse') s.pointerMove(p, vnow());
     s.pointerDown(p, vnow());
-    const after = s.currentDrill?.view(vnow());
-    if (after?.reflex) {
-      if (reflexBefore === 'go' && after.reflex.state === 'show') sfx.hit();
-      else if (reflexBefore === 'wait' && after.reflex.state === 'early') sfx.bad();
-    } else if (after && after.flashes.length > nFlash) {
-      const k = after.flashes[after.flashes.length - 1].kind;
-      if (k === 'hit') sfx.hit();
-      else if (k === 'false') sfx.bad();
-      else sfx.miss();
-    }
+    // hit / miss sounds and effects come from the effects layer on the next frame
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -412,12 +470,13 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
           <section className="card">
             <p className="eyebrow">YOUR PLAYER CARD</p>
             <div className="card-top">
-              <div>
-                <div className="total" data-testid="total">
-                  {run.total}
-                </div>
-                <div className="tier">{run.tier.toUpperCase()}</div>
-              </div>
+              <ScoreReveal
+                total={run.total}
+                tier={run.tier}
+                reduced={reducedMotion || prefersReducedMotion()}
+                onTick={sfx.count}
+                onReveal={sfx.reveal}
+              />
               <Radar scores={run.scores} size={300} />
             </div>
             <div className="style-box">
@@ -427,8 +486,8 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
               <span className="style-line">{style.line}</span>
             </div>
             <ul className="drill-rows">
-              {(['reflex', 'flick', 'track', 'call'] as const).map((d) => (
-                <li key={d}>
+              {(['reflex', 'flick', 'track', 'call'] as const).map((d, i) => (
+                <li key={d} style={{ animationDelay: `${200 + i * 110}ms` }}>
                   <span>{DRILL_TEXT[d].name}</span>
                   <span className="muted">{run.headlines[d]}</span>
                   <b>{run.scores[d]}</b>
@@ -439,6 +498,11 @@ export default function Kiosk({ fontFamily }: { fontFamily: string }) {
               <p className="standing" data-testid="standing">
                 #{stand.rank} of {stand.count} today
                 {stand.count > 1 ? ` · better than ${stand.pct}% of today's players` : ' · first score of the day'}
+              </p>
+            )}
+            {chase && (
+              <p className="chase" data-testid="chase">
+                {chase}
               </p>
             )}
             {newRecords.length > 0 && (

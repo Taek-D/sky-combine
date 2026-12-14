@@ -1,18 +1,12 @@
 import { ARENA } from './engine/drills';
 import { DRILL_ORDER, VH, VW, type DrillId, type SessionView, type Target } from './engine/types';
 
-export const C = {
-  bg: '#060c18',
-  panel: '#0d1830',
-  grid: 'rgba(120,170,255,0.06)',
-  sky: '#38b6ff',
-  skyDeep: '#1478d4',
-  white: '#eef6ff',
-  dim: '#8aa0c2',
-  red: '#ff4d5e',
-  green: '#3be8a6',
-  amber: '#ffc94a',
-};
+import { reflexGrade } from './feel';
+import type { Fx } from './fx';
+import { C } from './palette';
+export { C };
+
+const GRADE_FILL = { amber: C.amber, green: C.green, sky: C.sky, white: C.white, dim: C.dim } as const;
 
 export const DRILL_TEXT: Record<DrillId, { name: string; how: string; skill: string }> = {
   reflex: { name: 'REFLEX', how: 'Click the moment the panel turns blue.', skill: 'Reaction time' },
@@ -72,6 +66,42 @@ function background(ctx: CanvasRenderingContext2D) {
   ctx.stroke();
 }
 
+function scoreHud(ctx: CanvasRenderingContext2D, v: SessionView, now: number, fam: string, fx?: Fx) {
+  if (v.phase === 'countdown') return;
+  const x = 835;
+  const value = Math.round(fx ? fx.shown : v.live);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = C.dim;
+  ctx.font = font(14, fam, 700);
+  ctx.fillText('SCORE', x, 42);
+  const bump = fx && !fx.reducedMotion ? Math.max(0, 1 - (now - fx.bumpAt) / 160) : 0;
+  ctx.save();
+  ctx.translate(x, 76);
+  ctx.scale(1 + bump * 0.12, 1 + bump * 0.12);
+  ctx.fillStyle = bump > 0 ? C.green : C.white;
+  ctx.font = font(36, fam);
+  ctx.fillText(String(value), 0, 0);
+  ctx.restore();
+  // streak badge (Flick, Call)
+  const streak = v.phase === 'drill' ? (v.drill?.streak ?? 0) : 0;
+  if (streak >= 2) {
+    const hot = streak >= 5;
+    const sb = fx && !fx.reducedMotion ? Math.max(0, 1 - (now - fx.streakBumpAt) / 180) : 0;
+    ctx.save();
+    ctx.translate(x, 112);
+    ctx.scale(1 + sb * 0.2, 1 + sb * 0.2);
+    roundRect(ctx, -78, -16, 156, 32, 16);
+    ctx.fillStyle = hot ? 'rgba(255,201,74,0.18)' : 'rgba(255,255,255,0.07)';
+    ctx.fill();
+    ctx.fillStyle = hot ? C.amber : C.white;
+    ctx.font = font(18, fam);
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`STREAK x${streak}`, 0, 1);
+    ctx.restore();
+  }
+}
+
 function hud(ctx: CanvasRenderingContext2D, v: SessionView, fam: string) {
   // step pills
   DRILL_ORDER.forEach((d, i) => {
@@ -120,6 +150,26 @@ function centerText(ctx: CanvasRenderingContext2D, text: string, y: number, px: 
   ctx.fillStyle = color;
   ctx.font = font(px, fam, weight);
   ctx.fillText(text, VW / 2, y);
+}
+
+/** Track only: glow while on target, and a ring that fills over 1.5 s of unbroken lock. */
+function drawLock(ctx: CanvasRenderingContext2D, t: Target, lockMs: number, now: number, still: boolean) {
+  if (!t.locked) return;
+  const pulse = still ? 0.5 : 0.5 + 0.5 * Math.sin(now / 90);
+  ctx.fillStyle = `rgba(59,232,166,${0.12 + 0.1 * pulse})`;
+  ctx.beginPath();
+  ctx.arc(t.x, t.y, t.r + 26, 0, Math.PI * 2);
+  ctx.fill();
+  const k = Math.min(1, lockMs / 1500);
+  ctx.strokeStyle = 'rgba(59,232,166,0.25)';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(t.x, t.y, t.r + 14, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = k >= 1 ? C.white : C.green;
+  ctx.beginPath();
+  ctx.arc(t.x, t.y, t.r + 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k);
+  ctx.stroke();
 }
 
 function drawTarget(ctx: CanvasRenderingContext2D, t: Target, now: number) {
@@ -177,7 +227,16 @@ function drawReflex(ctx: CanvasRenderingContext2D, v: SessionView, fam: string) 
   if (r.state === 'go') centerText(ctx, 'CLICK!', cy, 140, C.bg, fam);
   if (r.state === 'early') centerText(ctx, 'TOO EARLY', cy, 96, C.white, fam);
   if (r.state === 'lapse') centerText(ctx, 'TOO SLOW', cy, 96, C.amber, fam);
-  if (r.state === 'show' && r.lastMs !== null) centerText(ctx, `${r.lastMs} ms`, cy, 120, C.white, fam);
+  if (r.state === 'show' && r.lastMs !== null) {
+    const g = reflexGrade(r.lastMs);
+    centerText(ctx, `${r.lastMs} ms`, cy - 40, 120, C.white, fam);
+    ctx.font = font(44, fam);
+    const gw = ctx.measureText(g.word).width + 56;
+    roundRect(ctx, VW / 2 - gw / 2, cy + 46, gw, 64, 32);
+    ctx.fillStyle = 'rgba(6,12,24,0.82)';
+    ctx.fill();
+    centerText(ctx, g.word, cy + 79, 44, GRADE_FILL[g.color], fam);
+  }
   // trial chips
   ctx.font = font(22, fam, 600);
   ctx.textAlign = 'center';
@@ -207,7 +266,7 @@ function drawFlashes(ctx: CanvasRenderingContext2D, v: SessionView, now: number)
 }
 
 /** Draws the whole play screen for one frame, in virtual 1600x900 coordinates. */
-export function drawSession(ctx: CanvasRenderingContext2D, vp: Viewport, v: SessionView, now: number, fam: string) {
+export function drawSession(ctx: CanvasRenderingContext2D, vp: Viewport, v: SessionView, now: number, fam: string, fx?: Fx) {
   const { dpr, scale, ox, oy } = vp;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#03060d';
@@ -215,6 +274,7 @@ export function drawSession(ctx: CanvasRenderingContext2D, vp: Viewport, v: Sess
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
   background(ctx);
   hud(ctx, v, fam);
+  scoreHud(ctx, v, now, fam, fx);
 
   if (v.phase === 'countdown') {
     const n = Math.ceil(v.phaseLeftMs / 1000);
@@ -235,6 +295,7 @@ export function drawSession(ctx: CanvasRenderingContext2D, vp: Viewport, v: Sess
     roundRect(ctx, VW / 2 - 200, VH / 2 + 200, Math.max(10, 400 * pct), 10, 5);
     ctx.fillStyle = C.sky;
     ctx.fill();
+    fx?.drawBanner(ctx, v, now, fam);
     if (v.drillId === 'call') {
       drawTarget(ctx, { id: -1, kind: 'go', x: VW / 2 - 220, y: VH / 2 + 300, r: 34, bornAt: 0 }, 0);
       drawTarget(ctx, { id: -2, kind: 'hold', x: VW / 2 + 220, y: VH / 2 + 300, r: 34, bornAt: 0 }, 0);
@@ -247,6 +308,8 @@ export function drawSession(ctx: CanvasRenderingContext2D, vp: Viewport, v: Sess
     return;
   }
   if (v.phase === 'drill' && v.drill) {
+    const sh = fx ? fx.shake(now) : null;
+    if (sh && (sh.x || sh.y)) ctx.translate(sh.x, sh.y);
     // arena frame + faint drill name so a passer-by can tell what is going on
     roundRect(ctx, ARENA.left - 20, ARENA.top - 20, ARENA.right - ARENA.left + 40, ARENA.bottom - ARENA.top + 40, 28);
     ctx.strokeStyle = 'rgba(120,170,255,0.12)';
@@ -254,7 +317,12 @@ export function drawSession(ctx: CanvasRenderingContext2D, vp: Viewport, v: Sess
     ctx.stroke();
     if (v.drillId !== 'reflex') centerText(ctx, DRILL_TEXT[v.drillId].name, VH / 2, 260, 'rgba(120,170,255,0.045)', fam);
     if (v.drillId === 'reflex') drawReflex(ctx, v, fam);
-    else for (const t of v.drill.targets) drawTarget(ctx, t, now);
+    else
+      for (const t of v.drill.targets) {
+        if (t.kind === 'track') drawLock(ctx, t, v.drill.lockMs ?? 0, now, !!fx?.reducedMotion);
+        drawTarget(ctx, t, now);
+      }
     drawFlashes(ctx, v, now);
+    fx?.draw(ctx, now, fam);
   }
 }
