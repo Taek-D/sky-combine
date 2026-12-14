@@ -126,9 +126,48 @@ The v1 video (2:05) had no JetBrains footage, so a v2 (2:37) was cut: the same g
 
 Full suite from the command line: Vitest 33/33, `tsc --noEmit` clean, Playwright `loop.spec.ts` 13/13 and `touch.spec.ts` 2/2.
 
+## Phase 2: game feel, without JetBrains tools (2026-12-14)
+
+### Task 8: hit effects, streaks, live score, drill verdicts, player-card reveal (commit `9fc3e00`)
+
+Tool: the Aside agent (Anthropic Claude), editing files and running the checks from the command line. **WebStorm, Air and Junie were not used for this task.** The plan file [`.junie/plans/task-8-game-feel.md`](.junie/plans/task-8-game-feel.md) copies the layout of Junie's plans so the tasks read the same way, and says at the top that it is not a Junie plan.
+
+Why: the entrant played a full run and wrote down what was missing. The screen was clean but flat: a hit had almost no feedback, the score was invisible until the card, a drill ended without a verdict, and the card just showed a number. Fixed rule for the task: do not touch the score formulas, the drill rules or the 84-second run, because the saved scores, the calibration and the demo video depend on them.
+
+What changed (only how the game answers back):
+
+- Every hit: a burst, an expanding ring and floating text (+30 and the time to hit on Flick, RIGHT on Call). Mistakes: red -15 MISS or WRONG CALL with a short screen shake; TOO LATE when a blue circle times out; GOOD HOLD for a red square left alone.
+- Streaks on Flick and Call, shown in the top bar. The hit sound climbs one semitone per hit in a row (up to an octave) and every 5 in a row gets a shout-out and a short arpeggio.
+- Reflex: a grade word under each reaction time (LIGHTNING under 200 ms, then SHARP, SOLID, OK, SLOW) with a pitch to match.
+- Track: the target glows while you are on it, a ring fills over 1.5 s of unbroken lock, a soft tick sounds for every full second held.
+- SCORE in the top bar, easing up as points come in.
+- Between drills, inside the existing 2.2-second intro: the drill's score counts up, then a grade stamps in (ELITE, GREAT, GOOD, OK, WARMING UP) with a jingle. The run is still 83.8 s.
+- Player card: the total counts up, the tier stamps in with "N more for <next tier>", and a new line gives a number to chase: "N points to take #1 today" (or "You're #1 today. The next player has to beat N.").
+- With `prefers-reduced-motion`: no shake, no particles, no count-up; the text feedback stays. All new sounds go through the same synthesizer, so the operator's sound switch mutes them. No audio files, no third-party assets.
+
+How it is built: the engine only gained display data (a per-drill flash sequence number, streak counters, Track lock time, a live point count for the HUD, and the last drill's result during the next intro). Each drill's score formula moved into one private `score()` that both `finish()` and the HUD use. Everything visual lives in `lib/fx.ts`, which reads the engine's view of the run and never touches the DOM. It allocates its pools once (160 particles, 14 text popups); particles are a function of their age, so there is no per-particle update.
+
+One design decision worth noting: for Reflex and Call the score is a ratio (median time, share of right calls), so after one good click the HUD would jump to 1000. The live number for those two drills eases in over the first 3 clicks / 6 calls; for Track it is time on target out of the whole drill, so it only climbs. The saved score is unchanged in all cases.
+
+Checks run (2026-12-14):
+
+| Check | Result |
+|---|---|
+| Unit tests (`vitest run`) | 52/52 (33 before + 19 new: `lib/engine/feel.test.ts`, `lib/fx.test.ts`) |
+| Saved scores unchanged | A scripted imperfect player (misses, jump starts, wrong calls) plays three seeded runs; per-drill scores and totals equal the numbers the same script got from the engine at `f2a4e2a` |
+| `tsc --noEmit`, `next build`, `BASE_PATH=/sky-combine` build | clean |
+| Playwright `loop.spec.ts` + `touch.spec.ts` | 15/15, then the 2 new card tests 2/2 (count-up ends on the real total, tier revealed, chase line; reduced motion shows the final total at once) |
+| `pages.spec.ts` (sub-path build, service worker, offline) | 1/1 |
+| Soak, 60 runs at 20x with the board open | 60/60, kiosk heap 4.28 MB at run 6 and 4.37 MB at run 60, DOM nodes 142 and listeners 333 at both ends, frame p95 16.7 to 16.8 ms. One sample (run 42) caught the result screen still on screen (308 nodes, 372 listeners); it was back to 142/333 at the next sample. Report: [`reports/soak-report-task8-60runs.md`](reports/soak-report-task8-60runs.md). The 500-run report from Task 7 was not re-run. |
+| Frame time with 4x CPU throttling (headless Chromium, last 300 frames of Flick, Track and Call) | before: p95 16.7 ms in all three; after: p95 16.7 to 16.8 ms |
+| Before/after screenshots | `e2e/feel-capture.spec.ts` (FEEL=1) captures the same moments of a run on two builds |
+
+Not checked: a real low-end booth PC (the throttled headless run is a stand-in), and whether players find it more fun. That needs the playtests.
+
 ## What we learned
 
 - Asking Junie for the plan first was the most useful habit. Each plan listed the corner cases (old rows without stats, a wake-lock request that resolves after unmount, a demo frame overwriting a real run) before any code existed, which made the diff review a check against a list instead of a read-through.
 - Pure modules under `lib/` made every task testable. Junie followed that pattern from `.junie/guidelines.md` without being reminded in the prompt.
 - Tests catch broken behaviour, not ugly frames. In Task 2 Junie looked at one screenshot and fixed a faint preview; a later capture still found countdown text behind the title, which every test had passed. The follow-up fix took one prompt, but only because someone looked at the real screen.
+- A clean screen is not the same as a good game. Every test passed while a hit still felt like nothing; it took the entrant playing one run to see it.
 - What AI did not replace: ten real players. The scoring thresholds are still a first calibration until real playtest data comes in.

@@ -1,0 +1,225 @@
+{
+  "date": "2026-12-14T04:33:47.212Z",
+  "planned": 60,
+  "runs": 60,
+  "complete": true,
+  "speed": 20,
+  "note": "Each run is the full 4-drill session played at 20x speed by an in-page bot that sends real pointer events to the canvas. A leaderboard window stays open the whole time.",
+  "heapGrowthMB": 0.09,
+  "nodeGrowth": 0,
+  "listenerGrowth": -6,
+  "worstFrameP95ms": 73.9,
+  "finalScreen": "attract",
+  "samples": [
+    {
+      "run": 0,
+      "heapMB": 3.1,
+      "nodes": 103,
+      "listeners": 333,
+      "boardHeapMB": 2.38,
+      "frameP95": 73.9,
+      "frameMax": 73.9,
+      "elapsedS": 0
+    },
+    {
+      "run": 3,
+      "heapMB": 4.12,
+      "nodes": 124,
+      "listeners": 333,
+      "boardHeapMB": 2.77,
+      "frameP95": 16.8,
+      "frameMax": 16.8,
+      "elapsedS": 15
+    },
+    {
+      "run": 6,
+      "heapMB": 4.28,
+      "nodes": 142,
+      "listeners": 339,
+      "boardHeapMB": 2.88,
+      "frameP95": 16.8,
+      "frameMax": 16.8,
+      "elapsedS": 31
+    },
+    {
+      "run": 9,
+      "heapMB": 4.35,
+      "nodes": 142,
+      "listeners": 333,
+      "boardHeapMB": 2.91,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 47
+    },
+    {
+      "run": 12,
+      "heapMB": 4.42,
+      "nodes": 142,
+      "listeners": 333,
+      "boardHeapMB": 2.93,
+      "frameP95": 16.8,
+      "frameMax": 16.8,
+      "elapsedS": 62
+    },
+    {
+      "run": 15,
+      "heapMB": 4.47,
+      "nodes": 142,
+      "listeners": 333,
+      "boardHeapMB": 2.96,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 78
+    },
+    {
+      "run": 18,
+      "heapMB": 4.51,
+      "nodes": 142,
+      "listeners": 333,
+      "boardHeapMB": 2.99,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 94
+    },
+    {
+      "run": 21,
+      "heapMB": 4.51,
+      "nodes": 142,
+      "listeners": 333,
+      "boardHeapMB": 3,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 110
+    },
+    {
+      "run": 24,
+      "heapMB": 4.54,
+      "nodes": 142,
+      "listeners": 333,
+      "boardHeapMB": 3.02,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 125
+    },
+    {
+      "run": 27,
+      "heapMB": 4.56,
+      "nodes": 142,
+      "listeners": 333,
+      "boardHeapMB": 3.04,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 140
+    },
+    {
+      "run": 30,
+      "heapMB": 4.57,
+      "nodes": 142,
+      "listeners": 333,
+      "boardHeapMB": 3.04,
+      "frameP95": 16.8,
+      "frameMax": 16.8,
+      "elapsedS": 157
+    },
+    {
+      "run": 33,
+      "heapMB": 4.57,
+      "nodes": 142,
+      "listeners": 333,
+      "boardHeapMB": 3.04,
+      "frameP95": 16.8,
+      "frameMax": 16.8,
+      "elapsedS": 172
+    },
+    {
+      "run": 36,
+      "heapMB": 4.57,
+      "nodes": 142,
+      "listeners": 333,
+      "boardHeapMB": 3.05,
+      "frameP95": 16.8,
+      "frameMax": 16.8,
+      "elapsedS": 188
+    },
+    {
+      "run": 39,
+      "heapMB": 4.58,
+      "nodes": 142,
+      "listeners": 333,
+      "boardHeapMB": 3.05,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 203
+    },
+    {
+      "run": 42,
+      "heapMB": 4.58,
+      "nodes": 308,
+      "listeners": 372,
+      "boardHeapMB": 3.06,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 220
+    },
+    {
+      "run": 45,
+      "heapMB": 4.58,
+      "nodes": 142,
+      "listeners": 333,
+      "boardHeapMB": 3.06,
+      "frameP95": 16.8,
+      "frameMax": 16.8,
+      "elapsedS": 235
+    },
+    {
+      "run": 48,
+      "heapMB": 4.59,
+      "nodes": 142,
+      "listeners": 333,
+      "boardHeapMB": 3.07,
+      "frameP95": 16.8,
+      "frameMax": 16.8,
+      "elapsedS": 250
+    },
+    {
+      "run": 51,
+      "heapMB": 4.6,
+      "nodes": 142,
+      "listeners": 333,
+      "boardHeapMB": 3.07,
+      "frameP95": 16.8,
+      "frameMax": 16.8,
+      "elapsedS": 266
+    },
+    {
+      "run": 54,
+      "heapMB": 4.6,
+      "nodes": 142,
+      "listeners": 333,
+      "boardHeapMB": 3.11,
+      "frameP95": 16.8,
+      "frameMax": 16.8,
+      "elapsedS": 282
+    },
+    {
+      "run": 57,
+      "heapMB": 4.4,
+      "nodes": 142,
+      "listeners": 344,
+      "boardHeapMB": 3.17,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 298
+    },
+    {
+      "run": 60,
+      "heapMB": 4.37,
+      "nodes": 142,
+      "listeners": 333,
+      "boardHeapMB": 3.17,
+      "frameP95": 16.7,
+      "frameMax": 16.8,
+      "elapsedS": 313
+    }
+  ]
+}
